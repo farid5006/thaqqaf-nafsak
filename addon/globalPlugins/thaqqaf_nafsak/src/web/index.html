@@ -309,6 +309,8 @@
         <button id="btn-correct" onclick="submitAnswer(true)">إجابة صحيحة (احتساب نقطة)</button>
         <button id="btn-wrong" class="btn-danger" onclick="submitAnswer(false)">إجابة خاطئة (تحويل السؤال)</button>
         <button id="btn-replace" class="btn-secondary" onclick="replaceQuestion()">استبدال السؤال (سؤال احتياطي)</button>
+        <button id="btn-prev-answer" class="btn-secondary" onclick="announcePreviousAnswer()">إجابة السؤال السابق سمعياً [Ctrl+9]</button>
+        <button id="btn-undo" class="btn-warning" onclick="undoLastAction()">التراجع عن آخر حركة [Ctrl+0]</button>
         <button id="btn-penalty-a" class="btn-danger" onclick="applyPenalty(currentState.team_a)">خصم نقطة عقوبة (الفريق الأول)</button>
         <button id="btn-penalty-b" class="btn-danger" onclick="applyPenalty(currentState.team_b)">خصم نقطة عقوبة (الفريق الثاني)</button>
       </div>
@@ -330,6 +332,8 @@
       <h3 id="finished-heading" class="sr-only">تقرير نهاية المباراة</h3>
       <div class="btn-group">
         <a href="/api/report" target="_blank" style="display: block; text-align: center; text-decoration: none; padding: 14px 18px; border-radius: 6px; font-size: 1.15rem; font-weight: bold; background-color: #238636; color: #ffffff;">عرض تقرير المباراة الشامل (HTML)</a>
+        <button id="btn-prev-answer-finished" class="btn-secondary" onclick="announcePreviousAnswer()">إجابة السؤال السابق سمعياً [Ctrl+9]</button>
+        <button id="btn-undo-finished" class="btn-warning" onclick="undoLastAction()">التراجع عن آخر حركة [Ctrl+0]</button>
       </div>
     </section>
 
@@ -344,6 +348,8 @@
       • <strong>مفتاح 5 (أو Ctrl + 5)</strong>: أجاب الفريق الأول / إجابة صحيحة واحتساب نقطة.<br>
       • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: أجاب الفريق الثاني / إجابة خاطئة وتحويل السؤال.<br>
       • <strong>مفتاح 7 (أو Ctrl + 7)</strong>: في أسئلة السرعة (لم يجب أحد - سحب سؤال سرعة آخر).<br>
+      • <strong>Ctrl + 9</strong>: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع دون عرضها على الشاشة.<br>
+      • <strong>Ctrl + 0</strong>: التراجع عن آخر حركة (خصم آخر نقطة والعودة بالسؤال السابق كأنه لم يُجب عليه أحد).<br>
     </footer>
 
     <!-- منطقة الإعلانات الحية لقارئ الشاشة NVDA -->
@@ -354,7 +360,7 @@
   <audio id="audio-correct" preload="auto" src="/audio/applause.mp3"></audio>
   <audio id="audio-wrong" preload="auto" src="/audio/wrong.mp3"></audio>
 
-  <script src="/timer_audio.js?v=3.0"></script>
+  <script src="/timer_audio.js?v=4.0"></script>
   <script>
     let currentState = {};
     let timerRunning = false;
@@ -417,6 +423,41 @@
         ansEl.focus();
       }
       announce(`الإجابة النموذجية: ${ans}`);
+    }
+
+    function announcePreviousAnswer() {
+      const pq = currentState.previous_question;
+      if (!pq) {
+        announce('لا يوجد سؤال سابق لعرض إجابته بعد.');
+        return;
+      }
+      const ans = pq.correct_answer || (pq.choices && pq.correct_index !== undefined ? pq.choices[pq.correct_index] : 'غير محددة في الملف');
+      announce(`إجابة السؤال السابق: ${ans}`);
+    }
+
+    async function undoLastAction() {
+      if (!currentState.can_undo) {
+        announce('لا توجد حركة سابقة للتراجع عنها.');
+        return;
+      }
+      stopTimer();
+      timerRunning = false;
+      const timerBtn = document.getElementById('btn-timer');
+      if (timerBtn) timerBtn.textContent = 'تشغيل المؤقت';
+      await fetch('/api/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'undo'})
+      });
+      fieldsPopulated = false;
+      lastStateJson = '';
+      await fetchState();
+      const sA = currentState.scores ? (currentState.scores[currentState.team_a] || 0) : 0;
+      const sB = currentState.scores ? (currentState.scores[currentState.team_b] || 0) : 0;
+      const qText = (currentState.current_question && currentState.current_question.question) || '';
+      announce(`تم التراجع عن آخر حركة والعودة للسؤال السابق. النتيجة الآن: ${currentState.team_a} (${sA}) مقابل (${sB}) لـ ${currentState.team_b}. ${qText ? 'السؤال: ' + qText : ''}`);
+      justAnnouncedTransition = true;
+      setTimeout(() => { justAnnouncedTransition = false; }, 2200);
     }
 
     function announceMeta() {
@@ -996,6 +1037,12 @@
                        key === '7' || key === '٧' || key === 'u' || key === 'U' || key === 'ع' ||
                        kc === 55 || kc === 103;
 
+      // مفتاح رقم 9 مع Ctrl (إجابة السؤال السابق سمعياً فقط)
+      const isCtrl9 = e.ctrlKey && (code === 'Digit9' || code === 'Numpad9' || key === '9' || key === '٩' || kc === 57 || kc === 105);
+
+      // مفتاح رقم 0 مع Ctrl (التراجع عن آخر حركة والعودة بالسؤال السابق)
+      const isCtrl0 = e.ctrlKey && (code === 'Digit0' || code === 'Numpad0' || key === '0' || key === '٠' || kc === 48 || kc === 96);
+
       // عند مرحلة القواعد الصوتية: التحكم بالتشغيل والإيقاف والتخطي المباشر
       if (currentState.phase === 'rules_intro') {
         if (isBackquote) {
@@ -1013,6 +1060,20 @@
           finishRulesIntro();
           return;
         }
+        return;
+      }
+
+      // Ctrl + 9: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع (متاح في جميع المراحل بما فيها النهاية)
+      if (isCtrl9) {
+        e.preventDefault();
+        announcePreviousAnswer();
+        return;
+      }
+
+      // Ctrl + 0: التراجع عن آخر حركة وخصم آخر نقطة والعودة بالسؤال السابق (متاح حتى من شاشة النهاية)
+      if (isCtrl0) {
+        e.preventDefault();
+        undoLastAction();
         return;
       }
 

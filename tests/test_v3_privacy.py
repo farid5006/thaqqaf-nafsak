@@ -52,8 +52,8 @@ class TestV3PrivacyAndRelease(unittest.TestCase):
         for fn in ('announceMeta', 'focusQuestion', 'announceAnswer', 'toggleTimer', 'handleChoicesShortcut'):
             self.assertIn(f'{fn}(', self.html)
 
-    def test_manifest_version_is_3_0_0(self):
-        self.assertIn('version = 3.0.0', self.manifest)
+    def test_manifest_version_is_4_0_0(self):
+        self.assertIn('version = 4.0.0', self.manifest)
 
     def test_server_uses_threaded_http_and_ignores_favicon(self):
         with open(SERVER_PATH, "r", encoding="utf-8") as f:

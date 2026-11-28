@@ -1,4 +1,4 @@
-import uuid
+import copy, uuid
 from typing import Any, Dict, List, Optional
 try: from .queue_builder import build_r1_queue, build_r2_queue, advance_match_phase; from .question_replacer import find_and_swap_question
 except ImportError: from queue_builder import build_r1_queue, build_r2_queue, advance_match_phase; from question_replacer import find_and_swap_question
@@ -16,10 +16,36 @@ class MatchState:
         self.r_scores = {p: {team_a: 0, team_b: 0} for p in ("round_1", "round_2", "round_3")}
         self.r_rebounds = {"round_1": 0, "round_2": 0, "round_3": 0}
         self.is_rebound, self.options_revealed, self.history, self.current_question = False, False, [], None
+        self.previous_question: Optional[Dict[str, Any]] = None
+        self._undo_stack: List[Dict[str, Any]] = []
         if self.q_data.get("starter_speed"):
             st = self.q_data["starter_speed"]; av = [q for q in st if self._qid(q) not in self.used_ids]
             self.q_data["starter_speed"] = av if (self.rep_pct == 0 or len(av) >= 5) else (av + [q for q in st if q not in av])
         self._init_first_question()
+
+    def _record_previous_question(self):
+        if self.phase != "rules_intro" and self.current_question and self.current_question.get("question"):
+            self.previous_question = copy.deepcopy(self.current_question)
+
+    def push_undo(self):
+        snap = {
+            "phase": self.phase, "starting_team": self.starting_team, "active_team": self.active_team,
+            "scores": dict(self.scores), "lifelines": dict(self.lifelines), "starter_idx": self.starter_idx,
+            "queue": [(t, copy.deepcopy(q)) for t, q in self.queue], "q_idx": self.q_idx, "rebounds": self.rebounds,
+            "r2_fields": dict(self.r2_fields), "asked_q_ids": list(self.asked_q_ids),
+            "r_scores": copy.deepcopy(self.r_scores), "r_rebounds": dict(self.r_rebounds),
+            "is_rebound": self.is_rebound, "options_revealed": self.options_revealed,
+            "history": copy.deepcopy(self.history), "current_question": copy.deepcopy(self.current_question),
+            "previous_question": copy.deepcopy(self.previous_question), "html_report": self.html_report,
+        }
+        self._undo_stack.append(snap)
+        if len(self._undo_stack) > 25: self._undo_stack.pop(0)
+
+    def undo_last_action(self) -> bool:
+        if not self._undo_stack: return False
+        snap = self._undo_stack.pop()
+        for k, v in snap.items(): setattr(self, k, v)
+        return True
 
     def _qid(self, q):
         if not q: return ""
@@ -40,12 +66,14 @@ class MatchState:
     def get_timer_duration(self) -> int:
         return {"starter_speed": 15, "round_1": 45, "round_2": 30, "round_3": 15, "tie_breaker": 15}.get(self.phase, 15)
     def next_starter_question(self):
+        self._record_previous_question()
         starters = self.q_data.get("starter_speed", [])
         self.starter_idx = (self.starter_idx + 1) % len(starters) if starters else 0
         self.current_question = starters[self.starter_idx] if starters else None
         qid = self._qid(self.current_question)
         if qid and qid not in self.asked_q_ids: self.asked_q_ids.append(qid)
     def set_starting_team(self, team: str):
+        if self.phase == "starter_speed": self._record_previous_question()
         opp = self.team_b if team == self.team_a else self.team_a
         self.starting_team, self.active_team, self.phase = team, team, "round_1"
         self.queue, self.q_idx = build_r1_queue(self.q_data, team, opp, self.used_ids, self.rep_pct), 0
@@ -78,8 +106,13 @@ class MatchState:
             self.scores[team] = max(0, self.scores[team] - 1)
             if self.phase in self.r_scores and self.r_scores[self.phase].get(team, 0) > 0:
                 self.r_scores[self.phase][team] -= 1
-    def replace_question(self) -> bool: return find_and_swap_question(self)
+    def replace_question(self) -> bool:
+        old_q = copy.deepcopy(self.current_question) if self.current_question else None
+        ok = find_and_swap_question(self)
+        if ok and old_q and old_q.get("question"): self.previous_question = old_q
+        return ok
     def advance_turn(self, answered_by: str, is_correct: bool):
+        self._record_previous_question()
         if is_correct and answered_by in self.scores:
             self.scores[answered_by] += 1; self.r_scores.setdefault(self.phase, {})[answered_by] = self.r_scores.setdefault(self.phase, {}).get(answered_by, 0) + 1
         self.history.append({"phase": self.phase, "team": answered_by, "is_correct": is_correct})
@@ -95,4 +128,4 @@ class MatchState:
     def to_dict(self) -> Dict[str, Any]:
         r2, u = self.q_data.get("round_2", {}), (self.used_ids if self.rep_pct < 100 else set())
         r2_cnt = {f: sum(1 for q in qs if self._qid(q) not in u) for f, qs in r2.items()}
-        return {"match_id": self.match_id, "tournament": self.tournament, "rep_pct": self.rep_pct, "team_a": self.team_a, "team_b": self.team_b, "starting_team": self.starting_team, "active_team": self.active_team, "scores": dict(self.scores), "lifelines": dict(self.lifelines), "phase": self.phase, "current_round": self.phase, "current_question": self.current_question, "is_rebound": self.is_rebound, "options_revealed": self.options_revealed, "r2_available_fields": list(r2.keys()), "r2_field_counts": r2_cnt, "r2_fields": self.r2_fields, "q_idx": self.q_idx, "queue_len": len(self.queue), "rebounds": self.rebounds, "r_scores": self.r_scores, "r_rebounds": self.r_rebounds, "asked_q_ids": list(self.asked_q_ids), "html_report": self.html_report}
+        return {"match_id": self.match_id, "tournament": self.tournament, "rep_pct": self.rep_pct, "team_a": self.team_a, "team_b": self.team_b, "starting_team": self.starting_team, "active_team": self.active_team, "scores": dict(self.scores), "lifelines": dict(self.lifelines), "phase": self.phase, "current_round": self.phase, "current_question": self.current_question, "previous_question": self.previous_question, "can_undo": bool(self._undo_stack), "is_rebound": self.is_rebound, "options_revealed": self.options_revealed, "r2_available_fields": list(r2.keys()), "r2_field_counts": r2_cnt, "r2_fields": self.r2_fields, "q_idx": self.q_idx, "queue_len": len(self.queue), "rebounds": self.rebounds, "r_scores": self.r_scores, "r_rebounds": self.r_rebounds, "asked_q_ids": list(self.asked_q_ids), "html_report": self.html_report}

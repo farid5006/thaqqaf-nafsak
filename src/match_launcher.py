@@ -2,11 +2,13 @@
 import threading, webbrowser
 
 def launch_new_match(parent, rec, start_server_cb, gui_dialogs, file_reader, question_parser, pool_validator, bank_storage, match_state, tournament_manager):
-    t1, t2, f, snd, rep = "الفريق الأول", "الفريق الثاني", bank_storage.get_last_file_path(), True, 0
+    t1, t2, f, snd, rep = "", "", bank_storage.get_last_file_path(), True, 0
     while True:
         p = gui_dialogs.prompt_new_match(parent, default_file=f, default_t1=t1, default_t2=t2, default_snd=snd, default_rep=rep)
         if not p or not p[2]: return None
         t1, t2, f, snd, rep = p
+        if not t1.strip() or not t2.strip():
+            gui_dialogs.show_error_alert("يرجى إدخال اسم الفريق الأول والفريق الثاني قبل بدء المباراة.", parent=parent); continue
         try: q_data = question_parser.parse_questions_content(file_reader.read_text_from_file(f))
         except Exception as err:
             gui_dialogs.show_error_alert(f"تعذر قراءة ملف الأسئلة:\n{err}", parent=parent); continue

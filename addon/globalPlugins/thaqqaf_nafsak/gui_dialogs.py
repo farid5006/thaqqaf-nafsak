@@ -37,16 +37,17 @@ def show_main_menu(parent=None, active_tour: str = "", active_match: dict | None
     dlg.SetSizerAndFit(sizer); dlg.CenterOnParent(); dlg.Raise(); dlg.RequestUserAttention(); btns[0].SetFocus(); dlg.ShowModal(); dlg.Destroy()
     return choice[0]
 
-def prompt_new_match(parent=None, default_file: str = "", default_t1: str = "الفريق الأول", default_t2: str = "الفريق الثاني", default_snd: bool = True, default_rep: int = 0) -> tuple[str, str, str, bool, int]:
+def prompt_new_match(parent=None, default_file: str = "", default_t1: str = "", default_t2: str = "", default_snd: bool = True, default_rep: int = 0) -> tuple[str, str, str, bool, int]:
     if wx is None: return ("", "", "", False, 0)
     dlg = wx.Dialog(parent, title="إعداد مباراة جديدة")
     sizer = wx.BoxSizer(wx.VERTICAL)
     sizer.Add(wx.StaticText(dlg, label="اسم الفريق الأول:"), 0, wx.LEFT | wx.TOP, 8)
-    t1 = wx.TextCtrl(dlg, value=default_t1 or "الفريق الأول"); sizer.Add(t1, 0, wx.EXPAND | wx.ALL, 5)
+    t1 = wx.TextCtrl(dlg, value=default_t1 or ""); t1.SetName("اسم الفريق الأول"); sizer.Add(t1, 0, wx.EXPAND | wx.ALL, 5)
     sizer.Add(wx.StaticText(dlg, label="اسم الفريق الثاني:"), 0, wx.LEFT | wx.TOP, 6)
-    t2 = wx.TextCtrl(dlg, value=default_t2 or "الفريق الثاني"); sizer.Add(t2, 0, wx.EXPAND | wx.ALL, 5)
+    t2 = wx.TextCtrl(dlg, value=default_t2 or ""); t2.SetName("اسم الفريق الثاني"); sizer.Add(t2, 0, wx.EXPAND | wx.ALL, 5)
     sizer.Add(wx.StaticText(dlg, label="ملف الأسئلة:"), 0, wx.LEFT | wx.TOP, 6)
     row, f_txt, f_btn = wx.BoxSizer(wx.HORIZONTAL), wx.TextCtrl(dlg, value=default_file), wx.Button(dlg, label="استعراض...")
+    f_txt.SetName("مسار ملف الأسئلة")
     row.Add(f_txt, 1, wx.EXPAND | wx.RIGHT, 5); row.Add(f_btn, 0); sizer.Add(row, 0, wx.EXPAND | wx.ALL, 5)
     sizer.Add(wx.StaticText(dlg, label="نسبة السماح بتكرار الأسئلة السابقة (من 0% إلى 100%):"), 0, wx.LEFT | wx.TOP, 6)
     rep_opts = [f"{i}% (حظر التكرار تماماً - افتراضي)" if i == 0 else (f"{i}% (السماح بكافة الأسئلة)" if i == 100 else f"{i}%") for i in range(101)]
@@ -61,6 +62,16 @@ def prompt_new_match(parent=None, default_file: str = "", default_t1: str = "ا�
         if fd.ShowModal() == wx.ID_OK: f_txt.SetValue(fd.GetPath())
         fd.Destroy()
 
+    def on_ok(e):
+        if not t1.GetValue().strip():
+            show_error_alert("يرجى إدخال اسم الفريق الأول قبل بدء المباراة.", parent=dlg); t1.SetFocus(); return
+        if not t2.GetValue().strip():
+            show_error_alert("يرجى إدخال اسم الفريق الثاني قبل بدء المباراة.", parent=dlg); t2.SetFocus(); return
+        if not f_txt.GetValue().strip():
+            show_error_alert("يرجى اختيار ملف الأسئلة قبل بدء المباراة.", parent=dlg); f_btn.SetFocus(); return
+        dlg.EndModal(wx.ID_OK)
+
+    dlg.Bind(wx.EVT_BUTTON, on_ok, id=wx.ID_OK)
     f_btn.Bind(wx.EVT_BUTTON, on_browse); dlg.SetSizerAndFit(sizer); dlg.CenterOnParent(); dlg.Raise(); dlg.RequestUserAttention(); t1.SetFocus()
     res = ("", "", "", False, 0)
     if dlg.ShowModal() == wx.ID_OK:
