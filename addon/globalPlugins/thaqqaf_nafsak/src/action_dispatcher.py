@@ -11,37 +11,55 @@ def dispatch_web_action(state, action: str, body: Dict[str, Any], state_dict: Di
     elif action == "finish_rules":
         if state.phase == "rules_intro":
             state.finish_rules_intro()
-    elif state.phase in ("rules_intro", "round_2_selection", "finished") and action in ("correct", "wrong", "lifeline", "replace_question"):
+    elif state.phase in ("rules_intro", "round_2_selection", "finished") and action in ("correct", "wrong", "lifeline", "replace_question", "next", "skip", "set_starter", "next_starter"):
         state_dict.clear(); state_dict.update(state.to_dict()); return
     elif action == "set_starter":
-        state.push_undo()
-        state.set_starting_team(body.get("team", state.team_a))
+        if state.phase == "starter_speed":
+            team = body.get("team") or state.team_a
+            if team not in (state.team_a, state.team_b):
+                team = state.team_a
+            state.push_undo()
+            state.set_starting_team(team)
     elif action == "next_starter":
-        state.push_undo()
-        state.next_starter_question()
+        if state.phase == "starter_speed":
+            state.push_undo()
+            state.next_starter_question()
     elif action == "choose_fields":
-        f_st, f_opp = body.get("field_starter", ""), body.get("field_opp", "")
-        counts = state.to_dict().get("r2_field_counts", {})
-        if f_st == f_opp and counts.get(f_st, 0) < 12: return
-        state.push_undo()
-        state.start_round_2_with_fields(f_st, f_opp)
+        if state.phase == "round_2_selection":
+            f_st, f_opp = body.get("field_starter", ""), body.get("field_opp", "")
+            counts = state.to_dict().get("r2_field_counts", {})
+            if f_st == f_opp and counts.get(f_st, 0) < 12: return
+            state.push_undo()
+            state.start_round_2_with_fields(f_st, f_opp)
     elif action == "penalty":
         if state.phase not in ("rules_intro", "finished"):
             state.push_undo()
             state.apply_penalty(body.get("team", ""))
     elif action == "correct":
         state.push_undo()
-        team = body.get("team", state.active_team)
-        state.advance_turn(team, is_correct=True)
+        if state.phase == "starter_speed":
+            team = body.get("team") or state.team_a
+            if team not in (state.team_a, state.team_b):
+                team = state.team_a
+            state.set_starting_team(team)
+        elif state.phase == "tie_breaker":
+            team = body.get("team") or state.active_team
+            if team not in (state.team_a, state.team_b):
+                team = state.active_team
+            state.advance_turn(team, is_correct=True)
+        else:
+            state.advance_turn(state.active_team, is_correct=True)
     elif action == "wrong":
         state.push_undo()
-        if state.phase in ("round_1", "round_2", "round_3") and not state.is_rebound:
+        if state.phase == "starter_speed":
+            state.next_starter_question()
+        elif state.phase in ("round_1", "round_2", "round_3") and not state.is_rebound:
             state.pass_question_to_opponent()
         else:
             state.advance_turn(state.active_team, is_correct=False)
     elif action == "lifeline":
-        t = body.get("team", state.active_team)
-        if state.phase == "round_1" and state.lifelines.get(t, 0) > 0 and not state.is_rebound:
+        t = state.active_team
+        if state.phase == "round_1" and state.lifelines.get(t, 0) > 0 and not state.is_rebound and not state.options_revealed:
             state.push_undo()
             state.lifelines[t] -= 1
             state.options_revealed = True

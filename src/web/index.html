@@ -214,6 +214,43 @@
       clip: rect(0, 0, 0, 0);
       border: 0;
     }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(1, 4, 9, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-dialog {
+      background: #161b22;
+      border: 2px solid #58a6ff;
+      border-radius: 10px;
+      padding: 24px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+    }
+    .modal-dialog h2 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      font-size: 1.35rem;
+      color: #f0f6fc;
+    }
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-dialog button:focus {
+      outline: 3px solid #f0883e;
+      outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="privacy-mode">
@@ -270,7 +307,7 @@
         <button id="btn-rules-toggle" type="button" class="btn-primary" onclick="toggleRulesAudio()">تشغيل / إيقاف مؤقت للقواعد [مسافة أو 3]</button>
         <button id="btn-rules-back" type="button" class="btn-secondary" onclick="seekRulesAudio(-10)">ترجيع 10 ثوانٍ</button>
         <button id="btn-rules-fwd" type="button" class="btn-secondary" onclick="seekRulesAudio(10)">تقديم 10 ثوانٍ</button>
-        <button id="btn-rules-skip" type="button" class="btn-warning" onclick="finishRulesIntro()">تخطي القواعد والانتقال لسؤال السرعة [Ctrl+7]</button>
+        <button id="btn-rules-skip" type="button" class="btn-warning" onclick="finishRulesIntro()">تخطي القواعد والانتقال لسؤال السرعة</button>
       </div>
     </section>
 
@@ -323,7 +360,7 @@
         <button onclick="toggleTimer(15)">تشغيل مؤقت كسر التعادل (15 ثانية)</button>
         <button id="btn-tie-a" onclick="submitTieAnswer(currentState.team_a)">أجاب الفريق الأول (نقطة الفوز)</button>
         <button id="btn-tie-b" onclick="submitTieAnswer(currentState.team_b)">أجاب الفريق الثاني (نقطة الفوز)</button>
-        <button class="btn-secondary" onclick="replaceQuestion()">سؤال آخر لكسر التعادل</button>
+        <button id="btn-tie-replace" class="btn-secondary" onclick="replaceQuestion()">سؤال آخر لكسر التعادل</button>
       </div>
     </section>
 
@@ -345,22 +382,44 @@
       • <strong>مفتاح 2 (أو Ctrl + 2)</strong>: نطق الإجابة النموذجية فوراً ونقل التركيز لها.<br>
       • <strong>مفتاح 3 (أو Ctrl + 3 أو مسافة)</strong>: تشغيل / إيقاف مؤقت / استئناف التايمر.<br>
       • <strong>مفتاح 4 (أو Ctrl + 4 أو حرف ا)</strong>: طلب كشف الخيارات وإيقاف التايمر لأول مرة، وإعادة قراءتها.<br>
-      • <strong>مفتاح 5 (أو Ctrl + 5)</strong>: أجاب الفريق الأول / إجابة صحيحة واحتساب نقطة.<br>
-      • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: أجاب الفريق الثاني / إجابة خاطئة وتحويل السؤال.<br>
-      • <strong>مفتاح 7 (أو Ctrl + 7)</strong>: في أسئلة السرعة (لم يجب أحد - سحب سؤال سرعة آخر).<br>
+      • <strong>مفتاح 5 (أو Ctrl + 5)</strong>: إجابة صحيحة واحتساب نقطة (وفي سؤال السرعة التمهيدي وكسر التعادل: يفتح مربع اختيار الفريق الذي أجاب إجابة صحيحة).<br>
+      • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: إجابة خاطئة وتحويل السؤال.<br>
       • <strong>Ctrl + 9</strong>: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع دون عرضها على الشاشة.<br>
       • <strong>Ctrl + 0</strong>: التراجع عن آخر حركة (خصم آخر نقطة والعودة بالسؤال السابق كأنه لم يُجب عليه أحد).<br>
     </footer>
-
-    <!-- منطقة الإعلانات الحية لقارئ الشاشة NVDA -->
-    <div id="announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
   </main>
+
+  <!-- منطقة الإعلانات الحية لقارئ الشاشة NVDA -->
+  <div id="announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- مربع حوار اختيار الفريق (في سؤال السرعة التمهيدي وكسر التعادل عند الضغط على Ctrl+5) -->
+  <div id="team-select-modal" class="modal-backdrop" aria-hidden="true" onclick="if (event.target === this) cancelActiveModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="team-select-modal-title">
+      <h2 id="team-select-modal-title">أي فريق أجاب إجابة صحيحة؟</h2>
+      <div class="modal-actions">
+        <button id="btn-modal-team-a" type="button" onclick="confirmTeamSelection('a')">الفريق الأول</button>
+        <button id="btn-modal-team-b" type="button" onclick="confirmTeamSelection('b')">الفريق الثاني</button>
+        <button id="btn-modal-team-cancel" type="button" class="btn-secondary" onclick="cancelActiveModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مربع حوار تأكيد استبدال السؤال -->
+  <div id="replace-confirm-modal" class="modal-backdrop" aria-hidden="true" onclick="if (event.target === this) cancelActiveModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="replace-confirm-title">
+      <h2 id="replace-confirm-title">هل تريد استبدال السؤال الحالي بسؤال احتياطي؟</h2>
+      <div class="modal-actions">
+        <button id="btn-confirm-replace" type="button" class="btn-warning" onclick="confirmReplaceQuestion()">نعم، استبدل السؤال</button>
+        <button id="btn-cancel-replace" type="button" class="btn-secondary" onclick="cancelActiveModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
 
   <!-- عناصر الصوت الحقيقي للمسابقات -->
   <audio id="audio-correct" preload="auto" src="/audio/applause.mp3"></audio>
   <audio id="audio-wrong" preload="auto" src="/audio/wrong.mp3"></audio>
 
-  <script src="/timer_audio.js?v=4.0"></script>
+  <script src="/timer_audio.js?v=5.0"></script>
   <script>
     let currentState = {};
     let timerRunning = false;
@@ -500,7 +559,7 @@
         return `انتهت المباراة! النتيجة النهائية: ${currentState.team_a} (${sA}) مقابل (${sB}) لـ ${currentState.team_b}. النتيجة: ${winMsg}.`;
       }
       if (phase === 'starter_speed') {
-        return `المرحلة: فقرة أسئلة السرعة لتحديد الفريق البادئ. سؤال سرعة لتحديد الفريق البادئ. أجاب ${currentState.team_a} (Ctrl+5)، أو أجاب ${currentState.team_b} (Ctrl+6)، أو لم يجب أحد (Ctrl+7).`;
+        return `المرحلة: فقرة أسئلة السرعة لتحديد الفريق البادئ. سؤال سرعة لتحديد الفريق البادئ. اضغط Ctrl+5 لاختيار الفريق الذي أجاب إجابة صحيحة، أو استخدم أزرار الشاشة.`;
       }
       if (phase === 'round_2_selection') {
         return `المرحلة: اختيار مجالات الفقرة الثانية. يرجى اختيار مجال لكل فريق من القوائم وتأكيد الاختيار.`;
@@ -621,9 +680,9 @@
       } else if (isStarter) {
         document.getElementById('round-title').textContent = 'فقرة أسئلة السرعة لتحديد الفريق البادئ';
         document.getElementById('field-name').textContent = 'أسئلة السرعة الأولى';
-        document.getElementById('btn-starter-a').textContent = `أجاب ${currentState.team_a} (${currentState.team_a} يبدأ) [Ctrl+5]`;
-        document.getElementById('btn-starter-b').textContent = `أجاب ${currentState.team_b} (${currentState.team_b} يبدأ) [Ctrl+6]`;
-        document.getElementById('btn-starter-next').textContent = 'لم يجب أحد (سؤال سرعة آخر) [Ctrl+7]';
+        document.getElementById('btn-starter-a').textContent = `أجاب ${currentState.team_a} (${currentState.team_a} يبدأ)`;
+        document.getElementById('btn-starter-b').textContent = `أجاب ${currentState.team_b} (${currentState.team_b} يبدأ)`;
+        document.getElementById('btn-starter-next').textContent = 'لم يجب أحد (سؤال سرعة آخر)';
         document.getElementById('timer-box').style.display = 'none';
         document.getElementById('answer-container').style.display = 'block';
       } else if (isR2Select) {
@@ -635,8 +694,8 @@
       } else if (isTie) {
         document.getElementById('round-title').textContent = 'مرحلة كسر التعادل (سؤال سرعة حاسم)';
         document.getElementById('field-name').textContent = 'كسر التعادل';
-        document.getElementById('btn-tie-a').textContent = `أجاب ${currentState.team_a} (نقطة الفوز) [Ctrl+5]`;
-        document.getElementById('btn-tie-b').textContent = `أجاب ${currentState.team_b} (نقطة الفوز) [Ctrl+6]`;
+        document.getElementById('btn-tie-a').textContent = `أجاب ${currentState.team_a} (نقطة الفوز)`;
+        document.getElementById('btn-tie-b').textContent = `أجاب ${currentState.team_b} (نقطة الفوز)`;
         document.getElementById('timer-box').style.display = 'block';
         document.getElementById('answer-container').style.display = 'block';
       } else if (isFinished) {
@@ -967,8 +1026,87 @@
       focusQuestion();
     }
 
-    async function replaceQuestion() {
-      if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished') return;
+    let activeModalId = null;
+    let lastFocusedBeforeModal = null;
+    let teamModalPhase = null;
+
+    function getModalButtons(modalEl) {
+      if (!modalEl) return [];
+      return Array.from(modalEl.querySelectorAll('button:not([disabled])'));
+    }
+
+    function openModal(modalId, initialFocusId) {
+      const modal = document.getElementById(modalId);
+      if (!modal) return;
+      lastFocusedBeforeModal = document.activeElement;
+      activeModalId = modalId;
+      const mainEl = document.querySelector('main.container');
+      if (mainEl) mainEl.setAttribute('aria-hidden', 'true');
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      const target = document.getElementById(initialFocusId) || getModalButtons(modal)[0];
+      if (target) target.focus();
+    }
+
+    function closeModal(restoreFocus = true) {
+      if (!activeModalId) return;
+      const modal = document.getElementById(activeModalId);
+      if (modal) {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+      }
+      const mainEl = document.querySelector('main.container');
+      if (mainEl) mainEl.removeAttribute('aria-hidden');
+      const prev = lastFocusedBeforeModal;
+      activeModalId = null;
+      lastFocusedBeforeModal = null;
+      if (restoreFocus && prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        prev.focus();
+      }
+    }
+
+    function cancelActiveModal() {
+      teamModalPhase = null;
+      closeModal(true);
+      announce('تم الإلغاء.');
+    }
+
+    function openTeamSelectModal(phase) {
+      teamModalPhase = phase;
+      const teamA = currentState.team_a || 'الفريق الأول';
+      const teamB = currentState.team_b || 'الفريق الثاني';
+      const btnA = document.getElementById('btn-modal-team-a');
+      const btnB = document.getElementById('btn-modal-team-b');
+      if (btnA) btnA.textContent = teamA;
+      if (btnB) btnB.textContent = teamB;
+      openModal('team-select-modal', 'btn-modal-team-a');
+    }
+
+    async function confirmTeamSelection(teamSlot) {
+      const phase = teamModalPhase;
+      const chosenTeam = teamSlot === 'a' ? currentState.team_a : currentState.team_b;
+      teamModalPhase = null;
+      closeModal(false);
+      if (!chosenTeam) return;
+      if (phase === 'starter_speed') {
+        await setStarterTeam(chosenTeam);
+      } else if (phase === 'tie_breaker') {
+        await submitTieAnswer(chosenTeam);
+      }
+    }
+
+    function replaceQuestion() {
+      if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished' || currentState.phase === 'rules_intro') return;
+      openModal('replace-confirm-modal', 'btn-confirm-replace');
+    }
+
+    async function confirmReplaceQuestion() {
+      closeModal(false);
+      await executeReplaceQuestion();
+    }
+
+    async function executeReplaceQuestion() {
+      if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished' || currentState.phase === 'rules_intro') return;
       stopTimer();
       timerRunning = false;
       const timerBtn = document.getElementById('btn-timer');
@@ -990,6 +1128,48 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      if (activeModalId) {
+        const modal = document.getElementById(activeModalId);
+        const buttons = getModalButtons(modal);
+        const idx = buttons.indexOf(document.activeElement);
+
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelActiveModal();
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (buttons.length) {
+            const nextIdx = idx === -1 ? 0 : (idx + 1) % buttons.length;
+            buttons[nextIdx].focus();
+          }
+          return;
+        }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (buttons.length) {
+            const prevIdx = idx <= 0 ? buttons.length - 1 : idx - 1;
+            buttons[prevIdx].focus();
+          }
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          if (buttons.length) {
+            const delta = e.shiftKey ? -1 : 1;
+            const nextIdx = idx === -1 ? 0 : (idx + delta + buttons.length) % buttons.length;
+            buttons[nextIdx].focus();
+          }
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+          return;
+        }
+        e.preventDefault();
+        return;
+      }
+
       const inInput = e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT';
       if (inInput && !e.ctrlKey) return;
 
@@ -1022,7 +1202,7 @@
                        key === '4' || key === '٤' || key === 'r' || key === 'R' || key === 'ق' ||
                        kc === 52 || kc === 100;
 
-      // مفتاح رقم 5 (صحيحة / الفريق الأول)
+      // مفتاح رقم 5 (صحيحة / اختيار الفريق في السرعة وكسر التعادل)
       const isDigit5 = code === 'Digit5' || code === 'Numpad5' || 
                        key === '5' || key === '٥' || key === 't' || key === 'T' || key === 'ف' ||
                        kc === 53 || kc === 101;
@@ -1032,32 +1212,22 @@
                        key === '6' || key === '٦' || key === 'y' || key === 'Y' || key === 'غ' ||
                        kc === 54 || kc === 102;
 
-      // مفتاح رقم 7 (لم يجب أحد)
-      const isDigit7 = code === 'Digit7' || code === 'Numpad7' || 
-                       key === '7' || key === '٧' || key === 'u' || key === 'U' || key === 'ع' ||
-                       kc === 55 || kc === 103;
-
       // مفتاح رقم 9 مع Ctrl (إجابة السؤال السابق سمعياً فقط)
       const isCtrl9 = e.ctrlKey && (code === 'Digit9' || code === 'Numpad9' || key === '9' || key === '٩' || kc === 57 || kc === 105);
 
       // مفتاح رقم 0 مع Ctrl (التراجع عن آخر حركة والعودة بالسؤال السابق)
       const isCtrl0 = e.ctrlKey && (code === 'Digit0' || code === 'Numpad0' || key === '0' || key === '٠' || kc === 48 || kc === 96);
 
-      // عند مرحلة القواعد الصوتية: التحكم بالتشغيل والإيقاف والتخطي المباشر
+      // عند مرحلة القواعد الصوتية: التحكم بالتشغيل والإيقاف
       if (currentState.phase === 'rules_intro') {
         if (isBackquote) {
           e.preventDefault();
-          announce('المرحلة الحالية: القواعد الصوتية للمسابقة. اضغط مسافة أو 3 للتشغيل والإيقاف المؤقت، أو 7 للتخطي والانتقال لسؤال السرعة.');
+          announce('المرحلة الحالية: القواعد الصوتية للمسابقة. اضغط مسافة أو 3 للتشغيل والإيقاف المؤقت، أو استخدم زر التخطي على الشاشة للانتقال لسؤال السرعة.');
           return;
         }
         if ((e.ctrlKey && (code === 'Digit3' || key === '3' || kc === 51)) || (!inInput && isDigit3) || code === 'Space') {
           e.preventDefault();
           toggleRulesAudio();
-          return;
-        }
-        if ((e.ctrlKey && (code === 'Digit7' || key === '7' || kc === 55)) || (!inInput && isDigit7)) {
-          e.preventDefault();
-          finishRulesIntro();
           return;
         }
         return;
@@ -1121,17 +1291,15 @@
         return;
       }
 
-      // 6. رقم 5 (مع Ctrl أو بمفرده): إجابة الفريق الأول أو إجابة صحيحة واحتساب نقطة
+      // 6. رقم 5 (مع Ctrl أو بمفرده): فتح مربع اختيار الفريق في السرعة وكسر التعادل، أو إجابة صحيحة واحتساب نقطة
       if ((e.ctrlKey && (code === 'Digit5' || key === '5' || kc === 53)) || (!inInput && isDigit5)) {
         e.preventDefault();
         if (currentState.phase === 'round_2_selection') {
           announce('لا يمكن احتساب نقاط أثناء مرحلة اختيار المجالات. يرجى تأكيد المجالات أولاً.');
           return;
         }
-        if (currentState.phase === 'starter_speed') {
-          setStarterTeam(currentState.team_a);
-        } else if (currentState.phase === 'tie_breaker') {
-          submitTieAnswer(currentState.team_a);
+        if (currentState.phase === 'starter_speed' || currentState.phase === 'tie_breaker') {
+          openTeamSelectModal(currentState.phase);
         } else {
           submitAnswer(true);
         }
@@ -1154,19 +1322,6 @@
         }
         return;
       }
-
-      // 8. رقم 7 (مع Ctrl أو بمفرده): لم يجب أحد (في السرعة الأولى أو كسر التعادل)
-      if ((e.ctrlKey && (code === 'Digit7' || key === '7' || kc === 55)) || (!inInput && isDigit7)) {
-        e.preventDefault();
-        if (currentState.phase === 'starter_speed') {
-          nextStarterQuestion();
-        } else if (currentState.phase === 'tie_breaker') {
-          replaceQuestion();
-        } else {
-          announce('اختصار (لم يجب أحد) متاح فقط في فقرة أسئلة السرعة لتحديد الفريق البادئ.');
-        }
-        return;
-      }
     });
 
     let rulesAutoStarted = false;
@@ -1178,7 +1333,7 @@
       if (btn) btn.textContent = isPlaying ? 'إيقاف مؤقت للقواعد [مسافة أو 3]' : 'تشغيل / استئناف القواعد [مسافة أو 3]';
       if (st) st.textContent = isPlaying
         ? 'جاري تشغيل القواعد الصوتية... ستنتقل المسابقة تلقائياً لسؤال السرعة فور انتهائها.'
-        : 'القواعد الصوتية متوقفة مؤقتاً. اضغط مسافة أو 3 للاستئناف، أو 7 للتخطي.';
+        : 'القواعد الصوتية متوقفة مؤقتاً. اضغط مسافة أو 3 للاستئناف، أو استخدم زر التخطي على الشاشة.';
     }
 
     function startRulesAudioIfNeeded() {
@@ -1198,7 +1353,7 @@
           _syncRulesButton(false);
           const btn = document.getElementById('btn-rules-toggle');
           if (btn) btn.focus();
-          announce('القواعد الصوتية جاهزة. اضغط مسافة أو إنتر لبدء التشغيل، أو مفتاح 7 للتخطي والانتقال لسؤال السرعة.');
+          announce('القواعد الصوتية جاهزة. اضغط مسافة أو إنتر لبدء التشغيل، أو استخدم زر التخطي على الشاشة للانتقال لسؤال السرعة.');
         });
       }
     }
