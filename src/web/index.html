@@ -265,12 +265,25 @@
       </div>
     </header>
 
+    <div id="remote-client-banner" role="status" style="display: none; background: #0e2a14; border: 2px solid #3fb950; color: #f0f6fc; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; font-size: 1.05rem;">
+      وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)
+    </div>
+
     <section aria-labelledby="volume-label" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
       <div>
         <label id="volume-label" for="vol-slider">مستوى صوت المؤثرات والستيريو مكس:</label>
         <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.6" style="width: 200px; margin-right: 12px;" onchange="setVolume(this.value)">
       </div>
       <button id="btn-privacy-toggle" type="button" class="btn-secondary" aria-pressed="true" onclick="togglePrivacyMode()" style="min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">وضع خصوصية الشاشة: مفعّل (إخفاء الإجابة والتمييز الأخضر)</button>
+    </section>
+
+    <section id="host-remote-bar" aria-labelledby="remote-bar-heading" style="margin-bottom: 16px; padding: 12px 14px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
+      <h2 id="remote-bar-heading" class="sr-only">التحكيم المساعد عن بُعد</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+        <button id="btn-remote-toggle" type="button" class="btn-primary" onclick="toggleRemoteTunnel()" style="min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+L]</button>
+        <button id="btn-remote-copy" type="button" class="btn-secondary" onclick="copyCurrentRemoteUrl()" style="display: none; min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">إعادة نسخ الرابط [Ctrl+L]</button>
+      </div>
+      <span id="remote-status-text" style="font-size: 0.95rem; color: #8b949e;" aria-live="polite">التحكيم المساعد عن بُعد: متوقف</span>
     </section>
 
     <!-- لوحة السؤال والإجابة النموذجية -->
@@ -386,6 +399,7 @@
       • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: إجابة خاطئة وتحويل السؤال.<br>
       • <strong>Ctrl + 9</strong>: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع دون عرضها على الشاشة.<br>
       • <strong>Ctrl + 0</strong>: التراجع عن آخر حركة (خصم آخر نقطة والعودة بالسؤال السابق كأنه لم يُجب عليه أحد).<br>
+      • <strong>Ctrl + L</strong>: تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).<br>
     </footer>
   </main>
 
@@ -419,8 +433,18 @@
   <audio id="audio-correct" preload="auto" src="/audio/applause.mp3"></audio>
   <audio id="audio-wrong" preload="auto" src="/audio/wrong.mp3"></audio>
 
-  <script src="/timer_audio.js?v=5.0"></script>
+  <script src="/timer_audio.js?v=6.0"></script>
   <script>
+    const _urlParams = new URLSearchParams(window.location.search);
+    const IS_REMOTE_CLIENT = _urlParams.get('remote') === '1';
+    const REMOTE_TOKEN = _urlParams.get('token') || '';
+    let remoteTunnelActive = false;
+    let remoteTunnelUrl = '';
+    let remoteBusy = false;
+    let lastHandledEventId = null;
+    let remoteConnectionState = 'connected';
+    let remoteConsecutiveFailures = 0;
+
     let currentState = {};
     let timerRunning = false;
     let fieldsPopulated = false;
@@ -428,6 +452,229 @@
     let justAnnouncedTransition = false;
     let teamTransitionAnnouncedR2 = false;
     let teamTransitionAnnouncedR3 = false;
+
+    async function apiFetch(url, options = {}) {
+      const opts = Object.assign({}, options);
+      const headers = Object.assign({}, opts.headers || {});
+      if (REMOTE_TOKEN) headers['X-Remote-Token'] = REMOTE_TOKEN;
+      opts.headers = headers;
+      if (url === '/api/action' && IS_REMOTE_CLIENT && typeof opts.body === 'string') {
+        try {
+          const parsed = JSON.parse(opts.body);
+          parsed.source = 'remote';
+          opts.body = JSON.stringify(parsed);
+        } catch (e) {}
+      }
+      try {
+        const res = await fetch(url, opts);
+        if (IS_REMOTE_CLIENT && url === '/api/action') {
+          if (res.status === 403) {
+            setRemoteConnectionStatus(false, 'تنبيه: تم إيقاف جلسة التحكيم المساعد عن بُعد أو انتهت صلاحية الرابط.');
+          } else if (!res.ok) {
+            setRemoteConnectionStatus(false, 'تنبيه: تعذّر وصول الأمر إلى شاشة المضيف؛ انقطع الاتصال بالنفق.');
+          }
+        }
+        return res;
+      } catch (err) {
+        if (IS_REMOTE_CLIENT && url === '/api/action') {
+          setRemoteConnectionStatus(false, 'تنبيه: انقطع الاتصال بشاشة المضيف ولم يصل الأمر.');
+        }
+        throw err;
+      }
+    }
+
+    function playHostSound(fn) {
+      if (IS_REMOTE_CLIENT) return;
+      if (typeof fn === 'function') fn();
+    }
+
+    async function copyTextToClipboard(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function renderRemoteBar() {
+      if (IS_REMOTE_CLIENT) return;
+      const btnToggle = document.getElementById('btn-remote-toggle');
+      const btnCopy = document.getElementById('btn-remote-copy');
+      const statusEl = document.getElementById('remote-status-text');
+      if (btnToggle) {
+        btnToggle.disabled = remoteBusy;
+        btnToggle.className = remoteTunnelActive ? 'btn-danger' : 'btn-primary';
+        btnToggle.textContent = remoteBusy
+          ? 'جاري تجهيز رابط التحكيم المساعد...'
+          : (remoteTunnelActive ? 'إيقاف التحكيم المساعد عن بُعد' : 'تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+L]');
+      }
+      if (btnCopy) {
+        btnCopy.style.display = remoteTunnelActive ? 'inline-block' : 'none';
+      }
+      if (statusEl) {
+        statusEl.style.color = remoteTunnelActive ? '#3fb950' : '#8b949e';
+        statusEl.textContent = remoteBusy
+          ? 'جاري فتح النفق المشفّر وتجهيز الرابط...'
+          : (remoteTunnelActive ? 'التحكيم المساعد عن بُعد: مفعّل والرابط منسوخ في الحافظة' : 'التحكيم المساعد عن بُعد: متوقف');
+      }
+    }
+
+    async function syncRemoteStatus() {
+      if (IS_REMOTE_CLIENT) return;
+      try {
+        const res = await fetch('/api/remote/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        remoteTunnelActive = Boolean(data.active);
+        remoteTunnelUrl = data.url || '';
+        renderRemoteBar();
+      } catch (e) {}
+    }
+
+    async function copyCurrentRemoteUrl() {
+      if (!remoteTunnelUrl) {
+        announce('لا يوجد رابط نشط حالياً.');
+        return;
+      }
+      const copied = await copyTextToClipboard(remoteTunnelUrl);
+      announce(copied ? 'تم نسخ رابط التحكيم المساعد إلى الحافظة.' : `رابط التحكيم المساعد جاهز: ${remoteTunnelUrl}`);
+    }
+
+    async function activateOrCopyRemoteLink() {
+      if (IS_REMOTE_CLIENT) return;
+      if (remoteBusy) {
+        announce('جاري تجهيز رابط التحكيم المساعد، يرجى الانتظار لحظات.');
+        return;
+      }
+      if (remoteTunnelActive && remoteTunnelUrl) {
+        await copyCurrentRemoteUrl();
+        return;
+      }
+      remoteBusy = true;
+      renderRemoteBar();
+      announce('جاري تفعيل التحكيم المساعد عن بُعد وتجهيز الرابط المشفّر. قد يستغرق التحميل الأول بضع ثوانٍ.');
+      try {
+        const res = await fetch('/api/remote/start', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.active || !data.url) {
+          throw new Error(data.error || 'تعذّر فتح رابط التحكيم المساعد.');
+        }
+        remoteTunnelActive = true;
+        remoteTunnelUrl = data.url;
+        const copied = await copyTextToClipboard(remoteTunnelUrl);
+        announce(copied
+          ? 'تم تفعيل التحكيم المساعد عن بُعد ونسخ الرابط إلى الحافظة بنجاح. الصقه الآن في واتساب وأرسله للمساعد.'
+          : 'تم تفعيل التحكيم المساعد عن بُعد، لكن تعذّر النسخ التلقائي. استخدم زر إعادة نسخ الرابط.');
+      } catch (err) {
+        remoteTunnelActive = false;
+        remoteTunnelUrl = '';
+        announce(`تعذّر تفعيل التحكيم المساعد عن بُعد: ${err.message || err}`);
+      } finally {
+        remoteBusy = false;
+        renderRemoteBar();
+      }
+    }
+
+    async function toggleRemoteTunnel() {
+      if (IS_REMOTE_CLIENT || remoteBusy) return;
+      if (!remoteTunnelActive) {
+        await activateOrCopyRemoteLink();
+        return;
+      }
+      remoteBusy = true;
+      renderRemoteBar();
+      try {
+        await fetch('/api/remote/stop', { method: 'POST' });
+        remoteTunnelActive = false;
+        remoteTunnelUrl = '';
+        announce('تم إيقاف التحكيم المساعد عن بُعد وإبطال الرابط السابق.');
+      } catch (e) {
+        announce('حدث خطأ أثناء إيقاف التحكيم المساعد.');
+      } finally {
+        remoteBusy = false;
+        renderRemoteBar();
+      }
+    }
+
+    function setRemoteConnectionStatus(isConnected, reasonMsg) {
+      if (!IS_REMOTE_CLIENT) return;
+      const banner = document.getElementById('remote-client-banner');
+      if (isConnected) {
+        const wasDisconnected = remoteConnectionState === 'disconnected';
+        remoteConnectionState = 'connected';
+        remoteConsecutiveFailures = 0;
+        if (banner) {
+          banner.style.background = '#0e2a14';
+          banner.style.borderColor = '#3fb950';
+          banner.textContent = 'وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)';
+        }
+        if (wasDisconnected) {
+          announce('عاد الاتصال بشاشة المضيف بنجاح.');
+        }
+      } else {
+        const wasConnected = remoteConnectionState !== 'disconnected';
+        remoteConnectionState = 'disconnected';
+        const msg = reasonMsg || 'تنبيه: انقطع الاتصال بشاشة المضيف! تحقق من الاتصال أو اطلب رابطاً جديداً.';
+        if (banner) {
+          banner.style.background = '#490b0b';
+          banner.style.borderColor = '#f85149';
+          banner.textContent = msg;
+        }
+        if (wasConnected) {
+          announce(msg);
+        }
+      }
+    }
+
+    async function sendRemoteSignal(signal, delta = 0) {
+      try {
+        const res = await apiFetch('/api/remote/signal', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ signal, delta })
+        });
+        if (res.status === 403) {
+          setRemoteConnectionStatus(false, 'تنبيه: تم إيقاف جلسة التحكيم المساعد عن بُعد أو انتهت صلاحية الرابط.');
+        } else if (!res.ok) {
+          setRemoteConnectionStatus(false, 'تنبيه: تعذّر وصول الأمر إلى شاشة المضيف؛ انقطع الاتصال بالنفق.');
+        }
+      } catch (e) {
+        setRemoteConnectionStatus(false, 'تنبيه: انقطع الاتصال بشاشة المضيف ولم يصل الأمر.');
+      }
+    }
+
+    function initClientMode() {
+      if (IS_REMOTE_CLIENT) {
+        const banner = document.getElementById('remote-client-banner');
+        if (banner) banner.style.display = 'block';
+        const hostBar = document.getElementById('host-remote-bar');
+        if (hostBar) hostBar.style.display = 'none';
+        document.body.classList.remove('privacy-mode');
+        const privBtn = document.getElementById('btn-privacy-toggle');
+        if (privBtn) {
+          privBtn.setAttribute('aria-pressed', 'false');
+          privBtn.textContent = 'وضع خصوصية الشاشة: معطّل (الإجابة ظاهرة للمساعد فقط)';
+        }
+      } else {
+        syncRemoteStatus();
+      }
+    }
 
     function togglePrivacyMode() {
       const enabled = document.body.classList.toggle('privacy-mode');
@@ -503,7 +750,7 @@
       timerRunning = false;
       const timerBtn = document.getElementById('btn-timer');
       if (timerBtn) timerBtn.textContent = 'تشغيل المؤقت';
-      await fetch('/api/action', {
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'undo'})
@@ -583,17 +830,79 @@
       return `${roundName}. المجال: ${field}. دور فريق ${team} (${isRebound}). سؤال الفريق: رقم ${nums.teamQNum} من ${nums.teamTotal}. السؤال العام للمباراة: رقم ${nums.matchQNum} من ${nums.matchTotal}.`;
     }
 
+    function handleIncomingRemoteEvent(ev) {
+      if (!ev || !ev.id) return;
+      if (lastHandledEventId === null) {
+        lastHandledEventId = ev.id;
+        return;
+      }
+      if (ev.id <= lastHandledEventId) return;
+      lastHandledEventId = ev.id;
+      if (IS_REMOTE_CLIENT) return;
+
+      if (ev.kind === 'action') {
+        stopTimer();
+        timerRunning = false;
+        const timerBtn = document.getElementById('btn-timer');
+        if (timerBtn) timerBtn.textContent = 'تشغيل المؤقت';
+        if (ev.action === 'correct' || ev.action === 'set_starter') {
+          playHostSound(playCorrect);
+        } else if (ev.action === 'wrong' || ev.action === 'next_starter' || ev.action === 'penalty') {
+          playHostSound(playWrong);
+        } else if (ev.action === 'finish_rules') {
+          const el = document.getElementById('audio-rules');
+          if (el) { el.pause(); el.currentTime = 0; }
+          playHostSound(typeof playChime === 'function' ? playChime : null);
+        }
+      } else if (ev.kind === 'signal') {
+        if (ev.signal === 'timer_toggle') {
+          _localToggleTimer();
+        } else if (ev.signal === 'rules_toggle') {
+          _localToggleRulesAudio();
+        } else if (ev.signal === 'rules_seek') {
+          _localSeekRulesAudio(ev.delta || 0);
+        }
+      }
+    }
+
     let lastStateJson = '';
     async function fetchState() {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerId = controller ? setTimeout(() => controller.abort(), 4000) : null;
       try {
-        const res = await fetch('/api/state');
+        const res = await apiFetch('/api/state', controller ? { signal: controller.signal } : {});
+        if (timerId) clearTimeout(timerId);
+        if (res.status === 403) {
+          setRemoteConnectionStatus(false, 'تنبيه: تم إيقاف جلسة التحكيم المساعد عن بُعد أو انتهت صلاحية الرابط.');
+          return;
+        }
+        if (!res.ok) {
+          if (IS_REMOTE_CLIENT) {
+            remoteConsecutiveFailures += 1;
+            if (remoteConsecutiveFailures >= 2) {
+              setRemoteConnectionStatus(false, 'تنبيه: انقطع الاتصال بشاشة المضيف! يبدو أن النفق أُغلق أو توقف الخادم.');
+            }
+          }
+          return;
+        }
+        if (IS_REMOTE_CLIENT) {
+          setRemoteConnectionStatus(true);
+        }
         const raw = await res.text();
         if (raw === lastStateJson) return;
         lastStateJson = raw;
         currentState = JSON.parse(raw);
+        handleIncomingRemoteEvent(currentState._remote_event);
         checkPhaseTransition();
         updateUI();
       } catch (e) {
+        if (timerId) clearTimeout(timerId);
+        if (IS_REMOTE_CLIENT) {
+          remoteConsecutiveFailures += 1;
+          if (remoteConsecutiveFailures >= 2) {
+            setRemoteConnectionStatus(false, 'تنبيه: انقطع الاتصال بشاشة المضيف! تحقق من اتصال الإنترنت أو أعد فتح الرابط.');
+          }
+        }
         console.error('فشل جلب الحالة:', e);
       }
     }
@@ -609,13 +918,13 @@
       }
       if (lastObservedPhase !== currentPhase) {
         if (lastObservedPhase === 'round_1' && currentPhase === 'round_2_selection') {
-          if (typeof playChime === 'function') playChime();
+          playHostSound(typeof playChime === 'function' ? playChime : null);
           announce('انتهت الفقرة الأولى. نحن الآن في الفقرة الثانية: اختر مجالك.');
           justAnnouncedTransition = true;
           setTimeout(() => { justAnnouncedTransition = false; }, 2500);
           teamTransitionAnnouncedR2 = false;
         } else if ((lastObservedPhase === 'round_2' || lastObservedPhase === 'round_2_selection') && currentPhase === 'round_3') {
-          if (typeof playChime === 'function') playChime();
+          playHostSound(typeof playChime === 'function' ? playChime : null);
           const q = currentState.current_question || {};
           const qText = q.question || '';
           announce(`انتهت الفقرة الثانية. نحن الآن في الفقرة الثالثة: أسئلة السرعة. ${qText ? 'السؤال الأول: ' + qText : ''}`);
@@ -629,7 +938,7 @@
       // الانتقال لأسئلة الفريق الثاني في الفقرة الثانية (اختر مجالك)
       if (currentPhase === 'round_2' && currentState.q_idx === 6 && !currentState.is_rebound && !teamTransitionAnnouncedR2) {
         teamTransitionAnnouncedR2 = true;
-        if (typeof playChime === 'function') playChime();
+        playHostSound(typeof playChime === 'function' ? playChime : null);
         const q = currentState.current_question || {};
         const qText = q.question || '';
         const field = q.field || '';
@@ -641,7 +950,7 @@
       // الانتقال لأسئلة الفريق الثاني في الفقرة الثالثة (أسئلة السرعة)
       if (currentPhase === 'round_3' && currentState.q_idx === 6 && !currentState.is_rebound && !teamTransitionAnnouncedR3) {
         teamTransitionAnnouncedR3 = true;
-        if (typeof playChime === 'function') playChime();
+        playHostSound(typeof playChime === 'function' ? playChime : null);
         const q = currentState.current_question || {};
         const qText = q.question || '';
         announce(`انتهت أسئلة السرعة لفريق ${currentState.starting_team}. ننتقل الآن لأسئلة السرعة لفريق ${currentState.active_team}. ${qText ? 'السؤال الأول: ' + qText : ''}`);
@@ -845,7 +1154,7 @@
       if (!checkFieldSelection()) return;
       const f1 = document.getElementById('select-starter-field').value;
       const f2 = document.getElementById('select-opp-field').value;
-      await fetch('/api/action', {
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'choose_fields', field_starter: f1, field_opp: f2})
@@ -859,8 +1168,8 @@
     async function setStarterTeam(team) {
       stopTimer();
       timerRunning = false;
-      playCorrect();
-      await fetch('/api/action', {
+      playHostSound(playCorrect);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'set_starter', team: team})
@@ -872,8 +1181,8 @@
     async function nextStarterQuestion() {
       stopTimer();
       timerRunning = false;
-      playWrong();
-      await fetch('/api/action', {
+      playHostSound(playWrong);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'next_starter'})
@@ -883,6 +1192,23 @@
     }
 
     function toggleTimer(customDur) {
+      if (IS_REMOTE_CLIENT) {
+        if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished' || currentState.phase === 'rules_intro') return;
+        if (currentState.phase === 'starter_speed') {
+          announce('سؤال السرعة لتحديد الفريق البادئ بدون مؤقت.');
+          return;
+        }
+        if (currentState.is_rebound) {
+          announce('السؤال محوّل للفريق المنافس وبدون مؤقت؛ الإجابة فورية.');
+          return;
+        }
+        sendRemoteSignal('timer_toggle');
+        return;
+      }
+      _localToggleTimer(customDur);
+    }
+
+    function _localToggleTimer(customDur) {
       if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished' || currentState.phase === 'rules_intro') return;
       if (currentState.phase === 'starter_speed') {
         announce('سؤال السرعة لتحديد الفريق البادئ بدون مؤقت.');
@@ -919,8 +1245,8 @@
 
     async function applyPenalty(team) {
       if (!team || currentState.phase === 'rules_intro' || currentState.phase === 'finished') return;
-      playWrong();
-      await fetch('/api/action', {
+      playHostSound(playWrong);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'penalty', team: team})
@@ -968,7 +1294,7 @@
       pauseTimer();
       const timerBtn = document.getElementById('btn-timer');
       if (timerBtn) timerBtn.textContent = 'استئناف المؤقت';
-      await fetch('/api/action', {
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'lifeline', team: team})
@@ -987,9 +1313,9 @@
       }
       stopTimer();
       timerRunning = false;
-      if (isCorrect) playCorrect();
-      else playWrong();
-      await fetch('/api/action', {
+      if (isCorrect) playHostSound(playCorrect);
+      else playHostSound(playWrong);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: isCorrect ? 'correct' : 'wrong', team: currentState.active_team})
@@ -1002,9 +1328,9 @@
       if (currentState.phase === 'round_2_selection' || currentState.phase === 'finished') return;
       stopTimer();
       timerRunning = false;
-      if (isCorrect) playCorrect();
-      else playWrong();
-      await fetch('/api/action', {
+      if (isCorrect) playHostSound(playCorrect);
+      else playHostSound(playWrong);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: isCorrect ? 'correct' : 'wrong', team: team})
@@ -1016,8 +1342,8 @@
     async function submitTieAnswer(winnerTeam) {
       stopTimer();
       timerRunning = false;
-      playCorrect();
-      await fetch('/api/action', {
+      playHostSound(playCorrect);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'correct', team: winnerTeam})
@@ -1112,7 +1438,7 @@
       const timerBtn = document.getElementById('btn-timer');
       if (timerBtn) timerBtn.textContent = 'تشغيل المؤقت';
       const prevQ = (currentState.current_question && currentState.current_question.question) || '';
-      await fetch('/api/action', {
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'replace_question'})
@@ -1217,6 +1543,14 @@
 
       // مفتاح رقم 0 مع Ctrl (التراجع عن آخر حركة والعودة بالسؤال السابق)
       const isCtrl0 = e.ctrlKey && (code === 'Digit0' || code === 'Numpad0' || key === '0' || key === '٠' || kc === 48 || kc === 96);
+
+      // Ctrl + L: تفعيل التحكيم المساعد عن بُعد ونسخ الرابط على جهاز المضيف
+      const isCtrlL = e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyL' || key === 'l' || key === 'L' || key === 'م' || kc === 76);
+      if (isCtrlL && !IS_REMOTE_CLIENT) {
+        e.preventDefault();
+        activateOrCopyRemoteLink();
+        return;
+      }
 
       // عند مرحلة القواعد الصوتية: التحكم بالتشغيل والإيقاف
       if (currentState.phase === 'rules_intro') {
@@ -1337,6 +1671,7 @@
     }
 
     function startRulesAudioIfNeeded() {
+      if (IS_REMOTE_CLIENT) return;
       if (rulesAutoStarted) return;
       rulesAutoStarted = true;
       rulesFinishing = false;
@@ -1359,6 +1694,14 @@
     }
 
     function toggleRulesAudio() {
+      if (IS_REMOTE_CLIENT) {
+        sendRemoteSignal('rules_toggle');
+        return;
+      }
+      _localToggleRulesAudio();
+    }
+
+    function _localToggleRulesAudio() {
       const el = document.getElementById('audio-rules');
       if (!el) return;
       if (el.paused) {
@@ -1371,6 +1714,14 @@
     }
 
     function seekRulesAudio(deltaSec) {
+      if (IS_REMOTE_CLIENT) {
+        sendRemoteSignal('rules_seek', deltaSec);
+        return;
+      }
+      _localSeekRulesAudio(deltaSec);
+    }
+
+    function _localSeekRulesAudio(deltaSec) {
       const el = document.getElementById('audio-rules');
       if (!el || isNaN(el.duration)) return;
       el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + deltaSec));
@@ -1381,8 +1732,8 @@
       rulesFinishing = true;
       const el = document.getElementById('audio-rules');
       if (el) { el.pause(); el.currentTime = 0; }
-      if (typeof playChime === 'function') playChime();
-      await fetch('/api/action', {
+      playHostSound(typeof playChime === 'function' ? playChime : null);
+      await apiFetch('/api/action', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({action: 'finish_rules'})
@@ -1402,11 +1753,12 @@
         try { await fetchState(); } catch (e) {}
         isPolling = false;
       }
-      setTimeout(pollStateLoop, 1500);
+      setTimeout(pollStateLoop, 450);
     }
+    initClientMode();
     fetchState().then(() => {
       if (currentState.phase !== 'rules_intro') focusQuestion();
-      setTimeout(pollStateLoop, 1500);
+      setTimeout(pollStateLoop, 450);
     });
   </script>
 </body>
