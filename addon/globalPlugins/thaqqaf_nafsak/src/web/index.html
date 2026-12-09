@@ -303,8 +303,8 @@
     <section id="host-remote-bar" aria-labelledby="remote-bar-heading" style="margin-bottom: 16px; padding: 12px 14px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
       <h2 id="remote-bar-heading" class="sr-only">التحكيم المساعد عن بُعد</h2>
       <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-        <button id="btn-remote-toggle" type="button" class="btn-primary" onclick="toggleRemoteTunnel()" style="min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+L]</button>
-        <button id="btn-remote-copy" type="button" class="btn-secondary" onclick="copyCurrentRemoteUrl()" style="display: none; min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">إعادة نسخ الرابط [Ctrl+L]</button>
+        <button id="btn-remote-toggle" type="button" class="btn-primary" onclick="toggleRemoteTunnel()" style="min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+K]</button>
+        <button id="btn-remote-copy" type="button" class="btn-secondary" onclick="copyCurrentRemoteUrl()" style="display: none; min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">إعادة نسخ الرابط [Ctrl+K]</button>
       </div>
       <span id="remote-status-text" style="font-size: 0.95rem; color: #8b949e;" aria-live="polite">التحكيم المساعد عن بُعد: متوقف</span>
     </section>
@@ -432,7 +432,7 @@
       • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: إجابة خاطئة وتحويل السؤال.<br>
       • <strong>Ctrl + 9</strong>: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع دون عرضها على الشاشة.<br>
       • <strong>Ctrl + 0</strong>: التراجع عن آخر حركة (خصم آخر نقطة والعودة بالسؤال السابق كأنه لم يُجب عليه أحد).<br>
-      • <strong>Ctrl + L</strong>: تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).<br>
+      • <strong>Ctrl + K</strong>: تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).<br>
     </footer>
   </main>
 
@@ -555,7 +555,7 @@
         btnToggle.className = remoteTunnelActive ? 'btn-danger' : 'btn-primary';
         btnToggle.textContent = remoteBusy
           ? 'جاري تجهيز رابط التحكيم المساعد...'
-          : (remoteTunnelActive ? 'إيقاف التحكيم المساعد عن بُعد' : 'تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+L]');
+          : (remoteTunnelActive ? 'إيقاف التحكيم المساعد عن بُعد' : 'تفعيل التحكيم المساعد عن بُعد ونسخ الرابط [Ctrl+K]');
       }
       if (btnCopy) {
         btnCopy.style.display = remoteTunnelActive ? 'inline-block' : 'none';
@@ -610,7 +610,7 @@
         }
         remoteTunnelActive = true;
         remoteTunnelUrl = data.url;
-        const copied = await copyTextToClipboard(remoteTunnelUrl);
+        const copied = Boolean(data.copied) || await copyTextToClipboard(remoteTunnelUrl);
         announce(copied
           ? 'تم تفعيل التحكيم المساعد عن بُعد ونسخ الرابط إلى الحافظة بنجاح. الصقه الآن في واتساب وأرسله للمساعد.'
           : 'تم تفعيل التحكيم المساعد عن بُعد، لكن تعذّر النسخ التلقائي. استخدم زر إعادة نسخ الرابط.');
@@ -916,6 +916,11 @@
           pauseTimer();
           const timerBtn = document.getElementById('btn-timer');
           if (timerBtn && timerRunning) timerBtn.textContent = 'استئناف المؤقت';
+          const q = currentState.current_question || {};
+          const ch = q.choices || [];
+          if (currentState.options_revealed && ch.length >= 4) {
+            announce(`الخيارات هي: أ: ${ch[0]} . ب: ${ch[1]} . ج: ${ch[2]} . د: ${ch[3]}.`);
+          }
           return;
         }
         stopTimer();
@@ -930,6 +935,30 @@
           const el = document.getElementById('audio-rules');
           if (el) { el.pause(); el.currentTime = 0; }
           playHostSound(typeof playChime === 'function' ? playChime : null);
+        }
+
+        // تحديث التذييل الناطق (#announcer) وتركيز شاشة المضيف فوراً ليبقى متزامناً 100% مع المساعد
+        if (ev.action === 'undo') {
+          fieldsPopulated = false;
+          const sA = currentState.scores ? (currentState.scores[currentState.team_a] || 0) : 0;
+          const sB = currentState.scores ? (currentState.scores[currentState.team_b] || 0) : 0;
+          const qText = (currentState.current_question && currentState.current_question.question) || '';
+          announce(`تم التراجع عن آخر حركة والعودة للسؤال السابق. النتيجة الآن: ${currentState.team_a} (${sA}) مقابل (${sB}) لـ ${currentState.team_b}. ${qText ? 'السؤال: ' + qText : ''}`);
+        } else if (ev.action === 'penalty') {
+          const sA = currentState.scores ? (currentState.scores[currentState.team_a] || 0) : 0;
+          const sB = currentState.scores ? (currentState.scores[currentState.team_b] || 0) : 0;
+          announce(`تم خصم نقطة عقوبة من فريق ${ev.team || ''}. النتيجة الآن: ${currentState.team_a} (${sA}) مقابل (${sB}) لـ ${currentState.team_b}.`);
+        } else if (ev.action === 'replace_question') {
+          const newQ = (currentState.current_question && currentState.current_question.question) || '';
+          announce(`تم استبدال السؤال. السؤال البديل: ${newQ}`);
+          focusQuestion();
+        } else if (ev.action === 'finish_rules') {
+          announce('انتهت القواعد الصوتية. نبدأ الآن بسؤال السرعة لتحديد الفريق البادئ.');
+          focusQuestion();
+        } else if (currentState.phase === 'finished') {
+          announce(getQuestionMetaText());
+        } else if (currentState.phase !== 'round_2_selection') {
+          focusQuestion();
         }
       } else if (ev.kind === 'signal') {
         if (ev.signal === 'timer_toggle') {
@@ -969,9 +998,9 @@
         if (raw === lastStateJson) return;
         lastStateJson = raw;
         currentState = JSON.parse(raw);
-        handleIncomingRemoteEvent(currentState._remote_event);
         checkPhaseTransition();
         updateUI();
+        handleIncomingRemoteEvent(currentState._remote_event);
       } catch (e) {
         if (timerId) clearTimeout(timerId);
         if (IS_REMOTE_CLIENT) {
@@ -1644,9 +1673,9 @@
       // مفتاح رقم 0 مع Ctrl (التراجع عن آخر حركة والعودة بالسؤال السابق)
       const isCtrl0 = e.ctrlKey && (code === 'Digit0' || code === 'Numpad0' || key === '0' || key === '٠' || kc === 48 || kc === 96);
 
-      // Ctrl + L: تفعيل التحكيم المساعد عن بُعد ونسخ الرابط على جهاز المضيف
-      const isCtrlL = e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyL' || key === 'l' || key === 'L' || key === 'م' || kc === 76);
-      if (isCtrlL && !IS_REMOTE_CLIENT) {
+      // Ctrl + K: تفعيل التحكيم المساعد عن بُعد ونسخ الرابط على جهاز المضيف
+      const isCtrlK = e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyK' || key === 'k' || key === 'K' || key === 'ن' || kc === 75);
+      if (isCtrlK && !IS_REMOTE_CLIENT) {
         e.preventDefault();
         activateOrCopyRemoteLink();
         return;
@@ -1858,12 +1887,12 @@
         try { await fetchState(); } catch (e) {}
         isPolling = false;
       }
-      setTimeout(pollStateLoop, 450);
+      setTimeout(pollStateLoop, 300);
     }
     initClientMode();
     fetchState().then(() => {
       if (currentState.phase !== 'rules_intro') focusQuestion();
-      setTimeout(pollStateLoop, 450);
+      setTimeout(pollStateLoop, 300);
     });
   </script>
 </body>

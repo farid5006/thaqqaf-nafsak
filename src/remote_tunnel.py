@@ -1,4 +1,5 @@
 """إدارة نفق Cloudflare المشفّر المؤقت لميزة التحكيم المساعد عن بُعد."""
+import ctypes
 import os
 import re
 import secrets
@@ -15,6 +16,45 @@ except ImportError:
 CLOUDFLARED_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
 _TRYCF_RE = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def copy_to_windows_clipboard(text: str) -> bool:
+    """ينسخ النص مباشرةً إلى حافظة ويندوز دون الاعتماد على مهلة المتصفح."""
+    if not text:
+        return False
+    try:
+        CF_UNICODETEXT = 13
+        GMEM_MOVEABLE = 0x0002
+        u32 = ctypes.windll.user32
+        k32 = ctypes.windll.kernel32
+        k32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+        k32.GlobalAlloc.restype = ctypes.c_void_p
+        k32.GlobalLock.argtypes = [ctypes.c_void_p]
+        k32.GlobalLock.restype = ctypes.c_void_p
+        k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        u32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+        u32.SetClipboardData.restype = ctypes.c_void_p
+
+        data = (text + "\0").encode("utf-16-le")
+        if not u32.OpenClipboard(None):
+            return False
+        try:
+            u32.EmptyClipboard()
+            hmem = k32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+            if not hmem:
+                return False
+            ptr = k32.GlobalLock(hmem)
+            if not ptr:
+                return False
+            try:
+                ctypes.memmove(ptr, data, len(data))
+            finally:
+                k32.GlobalUnlock(hmem)
+            return bool(u32.SetClipboardData(CF_UNICODETEXT, hmem))
+        finally:
+            u32.CloseClipboard()
+    except Exception:
+        return False
 
 
 def get_cloudflared_path() -> str:
@@ -135,7 +175,9 @@ class RemoteTunnelManager:
                 self._token = token
                 self._status = "active"
                 self._error = ""
-                return self._status_dict_unlocked()
+                res = self._status_dict_unlocked()
+            res["copied"] = copy_to_windows_clipboard(res["url"])
+            return res
 
     def stop(self) -> Dict[str, Any]:
         with self._lock:

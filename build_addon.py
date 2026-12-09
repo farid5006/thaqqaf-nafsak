@@ -5,7 +5,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ADDON_DIR = os.path.join(BASE_DIR, "addon")
 SRC_DIR = os.path.join(BASE_DIR, "src")
 DIST_DIR = os.path.join(BASE_DIR, "dist")
-TARGET_ADDON = os.path.join(DIST_DIR, "thaqqaf_nafsak-7.0.0.nvda-addon")
+TARGET_ADDON = os.path.join(DIST_DIR, "thaqqaf_nafsak-7.1.0.nvda-addon")
 
 def _clean_pycache(folder: str) -> None:
     for root, dirs, files in os.walk(folder, topdown=False):
@@ -17,7 +17,7 @@ def _clean_pycache(folder: str) -> None:
                 shutil.rmtree(os.path.join(root, d), ignore_errors=True)
 
 def build():
-    print("بدء تجهيز حزمة إضافة NVDA: ثقف نفسك v7.0.0...")
+    print("بدء تجهيز حزمة إضافة NVDA: ثقف نفسك v7.1.0...")
     os.makedirs(DIST_DIR, exist_ok=True)
     _clean_pycache(ADDON_DIR)
 

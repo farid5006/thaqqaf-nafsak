@@ -156,10 +156,10 @@ class TestRemoteControl(unittest.TestCase):
         self.assertGreaterEqual(self.tunnel.stop_calls, 1)
         self.assertFalse(self.tunnel.active)
 
-    def test_index_html_has_remote_ui_and_ctrl_l(self):
+    def test_index_html_has_remote_ui_and_ctrl_k(self):
         with open(os.path.join(SRC, "web", "index.html"), "r", encoding="utf-8") as f:
             html = f.read()
-        for marker in ("btn-remote-toggle", "remote-client-banner", "KeyL", "activateOrCopyRemoteLink", "handleIncomingRemoteEvent", "setRemoteConnectionStatus"):
+        for marker in ("btn-remote-toggle", "remote-client-banner", "KeyK", "activateOrCopyRemoteLink", "handleIncomingRemoteEvent", "setRemoteConnectionStatus"):
             self.assertIn(marker, html)
         self.assertNotIn("تم إرسال أمر تشغيل أو إيقاف المؤقت إلى شاشة المضيف.", html)
 
