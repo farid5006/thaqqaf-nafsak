@@ -119,8 +119,18 @@ class MatchState:
         if self.phase == "tie_breaker":
             if is_correct: advance_match_phase(self)
             else:
-                self.pass_question_to_opponent(); p = self.q_data.get("starter_speed", []) + self.q_data.get("round_3", [])
-                self.starter_idx = (self.starter_idx + 1) % len(p) if p else 0; self.current_question = p[self.starter_idx] if p else None
+                self.active_team = self.team_b if self.active_team == self.team_a else self.team_a
+                self.is_rebound, self.options_revealed = False, False
+                p = self.q_data.get("starter_speed", []) + self.q_data.get("round_3", [])
+                seen = set(self.asked_q_ids) | (self.used_ids if self.rep_pct < 100 else set())
+                fresh = [q for q in p if self._qid(q) not in seen]
+                if fresh:
+                    self.current_question = fresh[0]
+                elif p:
+                    self.starter_idx = (self.starter_idx + 1) % len(p)
+                    self.current_question = p[self.starter_idx]
+                else:
+                    self.current_question = None
                 qid = self._qid(self.current_question)
                 if qid and qid not in self.asked_q_ids: self.asked_q_ids.append(qid)
             return

@@ -27,6 +27,8 @@ class RemoteTunnelManager:
     def __init__(self, bin_path: Optional[str] = None) -> None:
         self._bin_path = bin_path or get_cloudflared_path()
         self._lock = threading.Lock()
+        self._op_lock = threading.Lock()
+        self._generation = 0
         self._proc: Optional[subprocess.Popen] = None
         self._base_url: Optional[str] = None
         self._token: Optional[str] = None
@@ -65,68 +67,79 @@ class RemoteTunnelManager:
             raise
 
     def start(self, port: int, timeout: float = 20.0) -> Dict[str, Any]:
-        with self._lock:
-            if self._proc and self._proc.poll() is None and self._base_url and self._token:
+        with self._op_lock:
+            with self._lock:
+                if self._proc and self._proc.poll() is None and self._base_url and self._token:
+                    return self._status_dict_unlocked()
+                my_gen = self._generation
+                self._error = ""
+                self._status = "starting" if self.is_binary_ready() else "downloading"
+
+            try:
+                exe = self.ensure_binary()
+            except Exception as err:
+                with self._lock:
+                    self._status = "error"
+                    self._error = f"تعذّر تنزيل أداة النفق: {err}"
+                raise RuntimeError(self._error) from err
+
+            with self._lock:
+                if self._generation != my_gen:
+                    return self._status_dict_unlocked()
+
+            token = secrets.token_urlsafe(16)
+            found_event = threading.Event()
+            found_url = {"url": ""}
+
+            try:
+                proc = subprocess.Popen(
+                    [exe, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=_CREATE_NO_WINDOW,
+                )
+            except Exception as err:
+                with self._lock:
+                    self._status = "error"
+                    self._error = f"تعذّر تشغيل أداة النفق: {err}"
+                raise RuntimeError(self._error) from err
+
+            def _reader() -> None:
+                if not proc.stdout:
+                    return
+                for line in proc.stdout:
+                    if not found_event.is_set():
+                        m = _TRYCF_RE.search(line)
+                        if m:
+                            found_url["url"] = m.group(0)
+                            found_event.set()
+
+            threading.Thread(target=_reader, daemon=True).start()
+            if not found_event.wait(timeout=timeout) or not found_url["url"]:
+                self._terminate_proc(proc)
+                with self._lock:
+                    if self._generation == my_gen:
+                        self._status = "error"
+                        self._error = "انتهت مهلة فتح رابط النفق. تأكد من اتصال الإنترنت ثم أعد المحاولة."
+                raise RuntimeError("انتهت مهلة فتح رابط النفق. تأكد من اتصال الإنترنت ثم أعد المحاولة.")
+
+            with self._lock:
+                if self._generation != my_gen:
+                    self._terminate_proc(proc)
+                    return self._status_dict_unlocked()
+                self._proc = proc
+                self._base_url = found_url["url"]
+                self._token = token
+                self._status = "active"
+                self._error = ""
                 return self._status_dict_unlocked()
-            self._error = ""
-            self._status = "starting" if self.is_binary_ready() else "downloading"
-
-        try:
-            exe = self.ensure_binary()
-        except Exception as err:
-            with self._lock:
-                self._status = "error"
-                self._error = f"تعذّر تنزيل أداة النفق: {err}"
-            raise RuntimeError(self._error) from err
-
-        token = secrets.token_urlsafe(16)
-        found_event = threading.Event()
-        found_url = {"url": ""}
-
-        try:
-            proc = subprocess.Popen(
-                [exe, "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                creationflags=_CREATE_NO_WINDOW,
-            )
-        except Exception as err:
-            with self._lock:
-                self._status = "error"
-                self._error = f"تعذّر تشغيل أداة النفق: {err}"
-            raise RuntimeError(self._error) from err
-
-        def _reader() -> None:
-            if not proc.stdout:
-                return
-            for line in proc.stdout:
-                if not found_event.is_set():
-                    m = _TRYCF_RE.search(line)
-                    if m:
-                        found_url["url"] = m.group(0)
-                        found_event.set()
-
-        threading.Thread(target=_reader, daemon=True).start()
-        if not found_event.wait(timeout=timeout) or not found_url["url"]:
-            self._terminate_proc(proc)
-            with self._lock:
-                self._status = "error"
-                self._error = "انتهت مهلة فتح رابط النفق. تأكد من اتصال الإنترنت ثم أعد المحاولة."
-            raise RuntimeError(self._error)
-
-        with self._lock:
-            self._proc = proc
-            self._base_url = found_url["url"]
-            self._token = token
-            self._status = "active"
-            self._error = ""
-            return self._status_dict_unlocked()
 
     def stop(self) -> Dict[str, Any]:
         with self._lock:
+            self._generation += 1
             proc = self._proc
             self._proc = None
             self._base_url = None

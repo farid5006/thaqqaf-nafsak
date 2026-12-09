@@ -9,7 +9,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX_PATH = os.path.join(BASE_DIR, "src", "web", "index.html")
 MANIFEST_PATH = os.path.join(BASE_DIR, "addon", "manifest.ini")
 SERVER_PATH = os.path.join(BASE_DIR, "src", "server.py")
-ADDON_ZIP_PATH = os.path.join(BASE_DIR, "dist", "thaqqaf_nafsak-6.0.0.nvda-addon")
+ADDON_ZIP_PATH = os.path.join(BASE_DIR, "dist", "thaqqaf_nafsak-7.0.0.nvda-addon")
 
 
 class TestV3PrivacyAndRelease(unittest.TestCase):
@@ -52,8 +52,8 @@ class TestV3PrivacyAndRelease(unittest.TestCase):
         for fn in ('announceMeta', 'focusQuestion', 'announceAnswer', 'toggleTimer', 'handleChoicesShortcut'):
             self.assertIn(f'{fn}(', self.html)
 
-    def test_manifest_version_is_6_0_0(self):
-        self.assertIn('version = 6.0.0', self.manifest)
+    def test_manifest_version_is_7_0_0(self):
+        self.assertIn('version = 7.0.0', self.manifest)
 
     def test_server_uses_threaded_http_and_ignores_favicon(self):
         with open(SERVER_PATH, "r", encoding="utf-8") as f:

@@ -132,6 +132,29 @@
       background: #21262d !important;
       font-weight: normal !important;
     }
+    .extra-info-wrap {
+      margin-top: 10px;
+    }
+    .extra-info-box {
+      position: relative;
+      background-color: #132238;
+      border-right: 4px solid #58a6ff;
+      padding: 12px 16px;
+      border-radius: 4px;
+      margin-top: 8px;
+      color: #c9d1d9;
+      font-size: 1.05rem;
+      line-height: 1.6;
+      overflow: hidden;
+    }
+    body.privacy-mode .extra-info-text {
+      color: transparent !important;
+      filter: blur(18px);
+      -webkit-user-select: none;
+      user-select: none;
+      outline: none !important;
+      background: transparent !important;
+    }
     .btn-group {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -265,7 +288,7 @@
       </div>
     </header>
 
-    <div id="remote-client-banner" role="status" style="display: none; background: #0e2a14; border: 2px solid #3fb950; color: #f0f6fc; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; font-size: 1.05rem;">
+    <div id="remote-client-banner" style="display: none; background: #0e2a14; border: 2px solid #3fb950; color: #f0f6fc; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: bold; font-size: 1.05rem;">
       وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)
     </div>
 
@@ -296,6 +319,15 @@
         <span class="answer-label">الإجابة النموذجية:</span>
         <span id="correct-answer-text" class="answer-text" tabindex="-1">جاري التحميل...</span>
         <div id="answer-privacy-shield" class="privacy-shield-overlay" aria-hidden="true">الإجابة النموذجية محجوبة بصرياً عن شاشة البث</div>
+      </div>
+
+      <!-- زر ومربع المعلومات الإضافية (يظهران فقط في الأسئلة التي تحتوي على معلومة إضافية) -->
+      <div id="extra-info-wrap" class="extra-info-wrap" style="display: none;" aria-hidden="true">
+        <button id="btn-extra-info" type="button" class="btn-primary" onclick="announceExtraInfo()" style="width: 100%; min-height: 44px; padding: 10px 14px; font-size: 1rem;">معلومات إضافية عن الإجابة [Ctrl+I أو Ctrl+2 مرتين]</button>
+        <div id="extra-info-box" class="extra-info-box" style="display: none;">
+          <span id="extra-info-text" class="extra-info-text" tabindex="-1"></span>
+          <div class="privacy-shield-overlay" aria-hidden="true">معلومة إضافية محجوبة بصرياً عن شاشة البث</div>
+        </div>
       </div>
 
       <div id="timer-box" class="timer-display" aria-hidden="true">15</div>
@@ -392,7 +424,8 @@
       <strong>اختصارات لوحة المفاتيح لدكتور إبراهيم (تعمل بمفردها أو مع Ctrl):</strong><br>
       • <strong>مفتاح ذ / ` (أو Ctrl + ذ)</strong>: نطق بيانات السؤال كاملة (الفقرة، المجال، دور الفريق، والنتيجة).<br>
       • <strong>مفتاح 1 (أو Ctrl + 1)</strong>: نطق نص السؤال الحالي ونقل التركيز عليه.<br>
-      • <strong>مفتاح 2 (أو Ctrl + 2)</strong>: نطق الإجابة النموذجية فوراً ونقل التركيز لها.<br>
+      • <strong>مفتاح 2 (أو Ctrl + 2)</strong>: نطق الإجابة النموذجية فوراً ونقل التركيز لها (وضغطه <strong>مرتين خلال ثانية</strong> ينطق المعلومات الإضافية إن وُجدت).<br>
+      • <strong>Ctrl + I</strong>: نطق المعلومات الإضافية عن الإجابة فوراً (إن وُجدت للسؤال الحالي).<br>
       • <strong>مفتاح 3 (أو Ctrl + 3 أو مسافة)</strong>: تشغيل / إيقاف مؤقت / استئناف التايمر.<br>
       • <strong>مفتاح 4 (أو Ctrl + 4 أو حرف ا)</strong>: طلب كشف الخيارات وإيقاف التايمر لأول مرة، وإعادة قراءتها.<br>
       • <strong>مفتاح 5 (أو Ctrl + 5)</strong>: إجابة صحيحة واحتساب نقطة (وفي سؤال السرعة التمهيدي وكسر التعادل: يفتح مربع اختيار الفريق الذي أجاب إجابة صحيحة).<br>
@@ -619,10 +652,11 @@
         const wasDisconnected = remoteConnectionState === 'disconnected';
         remoteConnectionState = 'connected';
         remoteConsecutiveFailures = 0;
-        if (banner) {
+        const okText = 'وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)';
+        if (banner && banner.textContent !== okText) {
           banner.style.background = '#0e2a14';
           banner.style.borderColor = '#3fb950';
-          banner.textContent = 'وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)';
+          banner.textContent = okText;
         }
         if (wasDisconnected) {
           announce('عاد الاتصال بشاشة المضيف بنجاح.');
@@ -631,7 +665,7 @@
         const wasConnected = remoteConnectionState !== 'disconnected';
         remoteConnectionState = 'disconnected';
         const msg = reasonMsg || 'تنبيه: انقطع الاتصال بشاشة المضيف! تحقق من الاتصال أو اطلب رابطاً جديداً.';
-        if (banner) {
+        if (banner && banner.textContent !== msg) {
           banner.style.background = '#490b0b';
           banner.style.borderColor = '#f85149';
           banner.textContent = msg;
@@ -713,7 +747,43 @@
       }, 100);
     }
 
+    let lastCtrl2Time = 0;
+    let lastRenderedQuestionKey = '';
+
+    function getCurrentExtraInfo() {
+      const q = currentState.current_question || {};
+      return (q.extra_info || '').trim();
+    }
+
+    function announceExtraInfo() {
+      if (currentState.phase === 'finished' || currentState.phase === 'round_2_selection' || currentState.phase === 'rules_intro') {
+        announce('لا توجد معلومات إضافية في المرحلة الحالية.');
+        return;
+      }
+      const info = getCurrentExtraInfo();
+      if (!info) {
+        announce('لا توجد معلومات إضافية لهذا السؤال.');
+        return;
+      }
+      const box = document.getElementById('extra-info-box');
+      const txt = document.getElementById('extra-info-text');
+      if (box) box.style.display = 'block';
+      if (txt) {
+        txt.textContent = info;
+        txt.blur();
+        txt.focus();
+      }
+      announce(`معلومات إضافية: ${info}`);
+    }
+
     function announceAnswer() {
+      const now = Date.now();
+      if (now - lastCtrl2Time <= 1000) {
+        lastCtrl2Time = 0;
+        announceExtraInfo();
+        return;
+      }
+      lastCtrl2Time = now;
       const q = currentState.current_question || {};
       let ans = '';
       if (currentState.phase === 'finished') {
@@ -728,7 +798,8 @@
         ansEl.blur();
         ansEl.focus();
       }
-      announce(`الإجابة النموذجية: ${ans}`);
+      const hasExtra = currentState.phase !== 'finished' && currentState.phase !== 'round_2_selection' && Boolean(getCurrentExtraInfo());
+      announce(hasExtra ? `الإجابة النموذجية: ${ans}. توجد معلومة إضافية.` : `الإجابة النموذجية: ${ans}`);
     }
 
     function announcePreviousAnswer() {
@@ -841,6 +912,12 @@
       if (IS_REMOTE_CLIENT) return;
 
       if (ev.kind === 'action') {
+        if (ev.action === 'lifeline') {
+          pauseTimer();
+          const timerBtn = document.getElementById('btn-timer');
+          if (timerBtn && timerRunning) timerBtn.textContent = 'استئناف المؤقت';
+          return;
+        }
         stopTimer();
         timerRunning = false;
         const timerBtn = document.getElementById('btn-timer');
@@ -1035,12 +1112,34 @@
         document.getElementById('answer-container').style.display = 'block';
       }
 
-      // نص السؤال والإجابة النموذجية
+      // نص السؤال والإجابة النموذجية والمعلومات الإضافية الشرطية
       const q = currentState.current_question || {};
+      const qKey = `${currentState.phase || ''}:${q.id || q.question || ''}`;
+      if (qKey !== lastRenderedQuestionKey) {
+        lastRenderedQuestionKey = qKey;
+        lastCtrl2Time = 0;
+      }
+      const extraWrap = document.getElementById('extra-info-wrap');
+      const extraBox = document.getElementById('extra-info-box');
+      const extraTxt = document.getElementById('extra-info-text');
+      const extraInfo = (!isFinished && !isR2Select && !isRules) ? ((q.extra_info || '').trim()) : '';
       if (!isFinished) {
         document.getElementById('question-text').textContent = q.question || (isR2Select ? 'يرجى اختيار مجالات الفريقين لبدء الفقرة الثانية' : 'لا يوجد سؤال حالياً');
         const ansText = q.correct_answer || (q.choices && q.correct_index !== undefined ? q.choices[q.correct_index] : '');
         document.getElementById('correct-answer-text').textContent = ansText ? ansText : 'غير محددة في الملف';
+      }
+      if (extraWrap) {
+        if (extraInfo) {
+          extraWrap.style.display = 'block';
+          extraWrap.setAttribute('aria-hidden', 'false');
+          if (extraTxt) extraTxt.textContent = extraInfo;
+          if (extraBox) extraBox.style.display = IS_REMOTE_CLIENT ? 'block' : 'none';
+        } else {
+          extraWrap.style.display = 'none';
+          extraWrap.setAttribute('aria-hidden', 'true');
+          if (extraBox) extraBox.style.display = 'none';
+          if (extraTxt) extraTxt.textContent = '';
+        }
       }
 
       // أزرار التحكم وقواعد الفقرات
@@ -1454,6 +1553,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
       if (activeModalId) {
         const modal = document.getElementById(activeModalId);
         const buttons = getModalButtons(modal);
@@ -1604,10 +1704,17 @@
         return;
       }
 
-      // 3. رقم 2 (مع Ctrl أو بمفرده): نطق الإجابة النموذجية فوراً عبر القارئ دون نقل التركيز
+      // 3. رقم 2 (مع Ctrl أو بمفرده): نطق الإجابة النموذجية فوراً (وضغطه مرتين خلال ثانية ينطق المعلومة الإضافية)
       if ((e.ctrlKey && (code === 'Digit2' || key === '2' || kc === 50)) || (!inInput && isDigit2)) {
         e.preventDefault();
         announceAnswer();
+        return;
+      }
+
+      // 3ب. Ctrl + I: نطق المعلومات الإضافية عن الإجابة مباشرةً
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyI' || key === 'i' || key === 'I' || key === 'ه' || kc === 73)) {
+        e.preventDefault();
+        announceExtraInfo();
         return;
       }
 
@@ -1640,7 +1747,7 @@
         return;
       }
 
-      // 7. رقم 6 (مع Ctrl أو بمفرده): إجابة الفريق الثاني أو إجابة خاطئة وتحويل السؤال
+      // 7. رقم 6 (مع Ctrl أو بمفرده): لم يجب أحد في السرعة التمهيدية، أو إجابة خاطئة وتحويل السؤال
       if ((e.ctrlKey && (code === 'Digit6' || key === '6' || kc === 54)) || (!inInput && isDigit6)) {
         e.preventDefault();
         if (currentState.phase === 'round_2_selection') {
@@ -1648,9 +1755,7 @@
           return;
         }
         if (currentState.phase === 'starter_speed') {
-          setStarterTeam(currentState.team_b);
-        } else if (currentState.phase === 'tie_breaker') {
-          submitTieAnswer(currentState.team_b);
+          nextStarterQuestion();
         } else {
           submitAnswer(false);
         }
