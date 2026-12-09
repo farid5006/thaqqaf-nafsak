@@ -292,11 +292,7 @@
       وضع التحكيم المساعد عن بُعد — متصل بشاشة المضيف (المؤثرات الصوتية والمؤقت يعملان تلقائياً على جهاز المضيف)
     </div>
 
-    <section aria-labelledby="volume-label" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
-      <div>
-        <label id="volume-label" for="vol-slider">مستوى صوت المؤثرات والستيريو مكس:</label>
-        <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.6" style="width: 200px; margin-right: 12px;" onchange="setVolume(this.value)">
-      </div>
+    <section aria-label="خيارات الخصوصية" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end;">
       <button id="btn-privacy-toggle" type="button" class="btn-secondary" aria-pressed="true" onclick="togglePrivacyMode()" style="min-height: 40px; padding: 8px 14px; font-size: 0.95rem;">وضع خصوصية الشاشة: مفعّل (إخفاء الإجابة والتمييز الأخضر)</button>
     </section>
 
@@ -309,11 +305,21 @@
       <span id="remote-status-text" style="font-size: 0.95rem; color: #8b949e;" aria-live="polite">التحكيم المساعد عن بُعد: متوقف</span>
     </section>
 
-    <!-- لوحة السؤال والإجابة النموذجية -->
+    <!-- لوحة السؤال والخيارات والإجابة النموذجية -->
     <section class="question-panel" aria-labelledby="question-text">
       <div id="field-name" class="field-tag">تحديد الفريق البادئ</div>
       <h2 id="question-text" class="question-title" tabindex="-1">جاري تحميل السؤال...</h2>
-      
+
+      <div id="timer-box" class="timer-display" aria-hidden="true">15</div>
+
+      <!-- خيارات الفقرة الأولى عند كشفها (تظهر قبل الإجابة النموذجية منعاً لقراءة الإجابة بالخطأ) -->
+      <div id="options-area" class="options-grid" style="display: none;">
+        <div id="opt-1" class="option-item">أ) الخيار الأول</div>
+        <div id="opt-2" class="option-item">ب) الخيار الثاني</div>
+        <div id="opt-3" class="option-item">ج) الخيار الثالث</div>
+        <div id="opt-4" class="option-item">د) الخيار الرابع</div>
+      </div>
+
       <!-- الإجابة النموذجية معروضة لقارئ الشاشة ومموهة بصرياً أثناء مشاركة الشاشة -->
       <div id="answer-container" class="answer-box">
         <span class="answer-label">الإجابة النموذجية:</span>
@@ -328,16 +334,6 @@
           <span id="extra-info-text" class="extra-info-text" tabindex="-1"></span>
           <div class="privacy-shield-overlay" aria-hidden="true">معلومة إضافية محجوبة بصرياً عن شاشة البث</div>
         </div>
-      </div>
-
-      <div id="timer-box" class="timer-display" aria-hidden="true">15</div>
-
-      <!-- خيارات الفقرة الأولى عند كشفها -->
-      <div id="options-area" class="options-grid" style="display: none;">
-        <div id="opt-1" class="option-item">أ) الخيار الأول</div>
-        <div id="opt-2" class="option-item">ب) الخيار الثاني</div>
-        <div id="opt-3" class="option-item">ج) الخيار الثالث</div>
-        <div id="opt-4" class="option-item">د) الخيار الرابع</div>
       </div>
     </section>
 
@@ -419,25 +415,34 @@
       </div>
     </section>
 
-    <!-- دليل الاختصارات السريعة -->
-    <footer class="shortcuts-help">
-      <strong>اختصارات لوحة المفاتيح لدكتور إبراهيم (تعمل بمفردها أو مع Ctrl):</strong><br>
-      • <strong>مفتاح ذ / ` (أو Ctrl + ذ)</strong>: نطق بيانات السؤال كاملة (الفقرة، المجال، دور الفريق، والنتيجة).<br>
-      • <strong>مفتاح 1 (أو Ctrl + 1)</strong>: نطق نص السؤال الحالي ونقل التركيز عليه.<br>
-      • <strong>مفتاح 2 (أو Ctrl + 2)</strong>: نطق الإجابة النموذجية فوراً ونقل التركيز لها (وضغطه <strong>مرتين خلال ثانية</strong> ينطق المعلومات الإضافية إن وُجدت).<br>
-      • <strong>Ctrl + I</strong>: نطق المعلومات الإضافية عن الإجابة فوراً (إن وُجدت للسؤال الحالي).<br>
-      • <strong>مفتاح 3 (أو Ctrl + 3 أو مسافة)</strong>: تشغيل / إيقاف مؤقت / استئناف التايمر.<br>
-      • <strong>مفتاح 4 (أو Ctrl + 4 أو حرف ا)</strong>: طلب كشف الخيارات وإيقاف التايمر لأول مرة، وإعادة قراءتها.<br>
-      • <strong>مفتاح 5 (أو Ctrl + 5)</strong>: إجابة صحيحة واحتساب نقطة (وفي سؤال السرعة التمهيدي وكسر التعادل: يفتح مربع اختيار الفريق الذي أجاب إجابة صحيحة).<br>
-      • <strong>مفتاح 6 (أو Ctrl + 6)</strong>: إجابة خاطئة وتحويل السؤال.<br>
-      • <strong>Ctrl + 9</strong>: نطق إجابة السؤال السابق سمعياً فقط في أذن المستمع دون عرضها على الشاشة.<br>
-      • <strong>Ctrl + 0</strong>: التراجع عن آخر حركة (خصم آخر نقطة والعودة بالسؤال السابق كأنه لم يُجب عليه أحد).<br>
-      • <strong>Ctrl + K</strong>: تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).<br>
-    </footer>
   </main>
 
   <!-- منطقة الإعلانات الحية لقارئ الشاشة NVDA -->
   <div id="announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- مربع حوار دليل الاختصارات السريعة (Ctrl+H أو Ctrl+F1) -->
+  <div id="shortcuts-modal" class="modal-backdrop" aria-hidden="true" onclick="if (event.target === this) cancelActiveModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title" style="max-width: 640px; max-height: 85vh; overflow-y: auto;">
+      <h2 id="shortcuts-modal-title">دليل اختصارات لوحة المفاتيح السريعة</h2>
+      <ul style="list-style: none; padding: 0; margin: 0 0 18px 0; line-height: 1.9; font-size: 1rem; color: #c9d1d9;">
+        <li><strong style="color: #58a6ff;">مفتاح ذ / ` (أو Ctrl + ذ):</strong> نطق بيانات السؤال كاملة (الفقرة، المجال، دور الفريق، والنتيجة).</li>
+        <li><strong style="color: #58a6ff;">مفتاح 1 (أو Ctrl + 1):</strong> نطق نص السؤال الحالي ونقل التركيز عليه.</li>
+        <li><strong style="color: #58a6ff;">مفتاح 2 (أو Ctrl + 2):</strong> نطق الإجابة النموذجية فوراً (وضغطه <strong>مرتين خلال ثانية</strong> ينطق المعلومات الإضافية إن وُجدت).</li>
+        <li><strong style="color: #58a6ff;">Ctrl + I:</strong> نطق المعلومات الإضافية عن الإجابة فوراً (إن وُجدت للسؤال الحالي).</li>
+        <li><strong style="color: #58a6ff;">مفتاح 3 (أو Ctrl + 3 أو مسافة):</strong> تشغيل / إيقاف مؤقت / استئناف المؤقت.</li>
+        <li><strong style="color: #58a6ff;">مفتاح 4 (أو Ctrl + 4 أو حرف ا):</strong> طلب كشف الخيارات وإيقاف المؤقت مؤقتاً، وإعادة قراءتها.</li>
+        <li><strong style="color: #58a6ff;">مفتاح 5 (أو Ctrl + 5):</strong> إجابة صحيحة واحتساب نقطة (وفي سؤال السرعة التمهيدي وكسر التعادل: يفتح مربع اختيار الفريق الفائز).</li>
+        <li><strong style="color: #58a6ff;">مفتاح 6 (أو Ctrl + 6):</strong> إجابة خاطئة وتحويل السؤال (أو سؤال سرعة آخر في السرعة التمهيدية).</li>
+        <li><strong style="color: #58a6ff;">Ctrl + 9:</strong> نطق إجابة السؤال السابق سمعياً فقط دون عرضها على الشاشة.</li>
+        <li><strong style="color: #58a6ff;">Ctrl + 0:</strong> التراجع عن آخر حركة والعودة بالسؤال السابق.</li>
+        <li><strong style="color: #58a6ff;">Ctrl + K:</strong> تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).</li>
+        <li><strong style="color: #58a6ff;">Ctrl + H أو Ctrl + F1:</strong> فتح أو إغلاق نافذة دليل الاختصارات هذه.</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="btn-close-shortcuts" type="button" class="btn-primary" onclick="cancelActiveModal()">إغلاق دليل الاختصارات [Esc]</button>
+      </div>
+    </div>
+  </div>
 
   <!-- مربع حوار اختيار الفريق (في سؤال السرعة التمهيدي وكسر التعادل عند الضغط على Ctrl+5) -->
   <div id="team-select-modal" class="modal-backdrop" aria-hidden="true" onclick="if (event.target === this) cancelActiveModal()">
@@ -474,7 +479,8 @@
     let remoteTunnelActive = false;
     let remoteTunnelUrl = '';
     let remoteBusy = false;
-    let lastHandledEventId = null;
+    let lastHandledEventId = 0;
+    let initialStateLoaded = false;
     let remoteConnectionState = 'connected';
     let remoteConsecutiveFailures = 0;
 
@@ -903,10 +909,6 @@
 
     function handleIncomingRemoteEvent(ev) {
       if (!ev || !ev.id) return;
-      if (lastHandledEventId === null) {
-        lastHandledEventId = ev.id;
-        return;
-      }
       if (ev.id <= lastHandledEventId) return;
       lastHandledEventId = ev.id;
       if (IS_REMOTE_CLIENT) return;
@@ -998,6 +1000,13 @@
         if (raw === lastStateJson) return;
         lastStateJson = raw;
         currentState = JSON.parse(raw);
+        if (!initialStateLoaded) {
+          initialStateLoaded = true;
+          lastHandledEventId = (currentState._remote_event && currentState._remote_event.id) || 0;
+          checkPhaseTransition();
+          updateUI();
+          return;
+        }
         checkPhaseTransition();
         updateUI();
         handleIncomingRemoteEvent(currentState._remote_event);
@@ -1672,6 +1681,14 @@
 
       // مفتاح رقم 0 مع Ctrl (التراجع عن آخر حركة والعودة بالسؤال السابق)
       const isCtrl0 = e.ctrlKey && (code === 'Digit0' || code === 'Numpad0' || key === '0' || key === '٠' || kc === 48 || kc === 96);
+
+      // Ctrl + H أو Ctrl + F1: فتح نافذة دليل الاختصارات السريعة
+      const isCtrlHelp = e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyH' || key === 'h' || key === 'H' || key === 'ا' || kc === 72 || code === 'F1' || key === 'F1' || kc === 112);
+      if (isCtrlHelp) {
+        e.preventDefault();
+        openModal('shortcuts-modal', 'btn-close-shortcuts');
+        return;
+      }
 
       // Ctrl + K: تفعيل التحكيم المساعد عن بُعد ونسخ الرابط على جهاز المضيف
       const isCtrlK = e.ctrlKey && !e.altKey && !e.shiftKey && (code === 'KeyK' || key === 'k' || key === 'K' || key === 'ن' || kc === 75);

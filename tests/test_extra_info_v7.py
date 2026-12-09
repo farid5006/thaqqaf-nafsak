@@ -131,6 +131,10 @@ class TestExtraInfoV7(unittest.TestCase):
             "code === 'KeyI'",
         ):
             self.assertIn(marker, html)
+        self.assertNotIn('<footer class="shortcuts-help">', html)
+        self.assertIn('id="shortcuts-modal"', html)
+        self.assertIn("code === 'F1'", html)
+        self.assertLess(html.index('id="options-area"'), html.index('id="answer-container"'))
 
 
 if __name__ == "__main__":
