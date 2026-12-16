@@ -11,6 +11,9 @@ def dispatch_web_action(state, action: str, body: Dict[str, Any], state_dict: Di
     elif action == "finish_rules":
         if state.phase == "rules_intro":
             state.finish_rules_intro()
+    elif action == "open_rules":
+        if state.phase == "starter_speed" and state.starter_idx == 0 and not state.history:
+            state.open_rules_intro()
     elif state.phase in ("rules_intro", "round_2_selection", "finished") and action in ("correct", "wrong", "lifeline", "replace_question", "next", "skip", "set_starter", "next_starter"):
         state_dict.clear(); state_dict.update(state.to_dict()); return
     elif action == "set_starter":

@@ -16,6 +16,7 @@ class MatchState:
         self.r_scores = {p: {team_a: 0, team_b: 0} for p in ("round_1", "round_2", "round_3")}
         self.r_rebounds = {"round_1": 0, "round_2": 0, "round_3": 0}
         self.is_rebound, self.options_revealed, self.history, self.current_question = False, False, [], None
+        self.rules_completed = False
         self.previous_question: Optional[Dict[str, Any]] = None
         self._undo_stack: List[Dict[str, Any]] = []
         if self.q_data.get("starter_speed"):
@@ -36,7 +37,7 @@ class MatchState:
             "r_scores": copy.deepcopy(self.r_scores), "r_rebounds": dict(self.r_rebounds),
             "is_rebound": self.is_rebound, "options_revealed": self.options_revealed,
             "history": copy.deepcopy(self.history), "current_question": copy.deepcopy(self.current_question),
-            "previous_question": copy.deepcopy(self.previous_question), "html_report": self.html_report,
+            "previous_question": copy.deepcopy(self.previous_question), "html_report": self.html_report, "rules_completed": self.rules_completed,
         }
         self._undo_stack.append(snap)
         if len(self._undo_stack) > 25: self._undo_stack.pop(0)
@@ -62,7 +63,12 @@ class MatchState:
             if qid and qid not in self.asked_q_ids: self.asked_q_ids.append(qid)
         else: self.set_starting_team(self.team_a)
     def finish_rules_intro(self):
+        self.rules_completed = True
         self.phase = "starter_speed" if self.q_data.get("starter_speed") else "round_1"; self._init_first_question()
+    def open_rules_intro(self) -> bool:
+        if self.phase != "starter_speed" or self.starter_idx != 0 or self.history:
+            return False
+        self.phase = "rules_intro"; self._init_first_question(); return True
     def get_timer_duration(self) -> int:
         return {"starter_speed": 15, "round_1": 45, "round_2": 30, "round_3": 15, "tie_breaker": 15}.get(self.phase, 15)
     def next_starter_question(self):
@@ -138,4 +144,4 @@ class MatchState:
     def to_dict(self) -> Dict[str, Any]:
         r2, u = self.q_data.get("round_2", {}), (self.used_ids if self.rep_pct < 100 else set())
         r2_cnt = {f: sum(1 for q in qs if self._qid(q) not in u) for f, qs in r2.items()}
-        return {"match_id": self.match_id, "tournament": self.tournament, "rep_pct": self.rep_pct, "team_a": self.team_a, "team_b": self.team_b, "starting_team": self.starting_team, "active_team": self.active_team, "scores": dict(self.scores), "lifelines": dict(self.lifelines), "phase": self.phase, "current_round": self.phase, "current_question": self.current_question, "previous_question": self.previous_question, "can_undo": bool(self._undo_stack), "is_rebound": self.is_rebound, "options_revealed": self.options_revealed, "r2_available_fields": list(r2.keys()), "r2_field_counts": r2_cnt, "r2_fields": dict(self.r2_fields), "q_idx": self.q_idx, "queue_len": len(self.queue), "queue": [(t, copy.deepcopy(q)) for t, q in self.queue], "starter_idx": self.starter_idx, "rebounds": self.rebounds, "r_scores": copy.deepcopy(self.r_scores), "r_rebounds": dict(self.r_rebounds), "asked_q_ids": list(self.asked_q_ids), "history": copy.deepcopy(self.history), "html_report": self.html_report}
+        return {"match_id": self.match_id, "tournament": self.tournament, "rep_pct": self.rep_pct, "team_a": self.team_a, "team_b": self.team_b, "starting_team": self.starting_team, "active_team": self.active_team, "scores": dict(self.scores), "lifelines": dict(self.lifelines), "phase": self.phase, "current_round": self.phase, "current_question": self.current_question, "previous_question": self.previous_question, "can_undo": bool(self._undo_stack), "is_rebound": self.is_rebound, "options_revealed": self.options_revealed, "r2_available_fields": list(r2.keys()), "r2_field_counts": r2_cnt, "r2_fields": dict(self.r2_fields), "q_idx": self.q_idx, "queue_len": len(self.queue), "queue": [(t, copy.deepcopy(q)) for t, q in self.queue], "starter_idx": self.starter_idx, "rebounds": self.rebounds, "r_scores": copy.deepcopy(self.r_scores), "r_rebounds": dict(self.r_rebounds), "asked_q_ids": list(self.asked_q_ids), "history": copy.deepcopy(self.history), "html_report": self.html_report, "rules_completed": self.rules_completed}

@@ -135,6 +135,55 @@ class TestExtraInfoV7(unittest.TestCase):
         self.assertIn('id="shortcuts-modal"', html)
         self.assertIn("code === 'F1'", html)
         self.assertLess(html.index('id="options-area"'), html.index('id="answer-container"'))
+        self.assertIn('id="btn-starter-rules"', html)
+
+    def test_open_rules_button_logic_in_starter_speed(self):
+        from match_state import MatchState
+        from action_dispatcher import dispatch_web_action
+        q_data = {
+            "starter_speed": [
+                {"id": "s1", "question": "س1", "field": "سرعة", "correct_answer": "ج1"},
+                {"id": "s2", "question": "س2", "field": "سرعة", "correct_answer": "ج2"},
+            ],
+            "round_1": {"عام": [{"id": "r1", "question": "ر1", "field": "عام", "choices": ["1", "2", "3", "4"], "correct_index": 0, "correct_answer": "1"}]},
+            "round_2": {},
+            "round_3": [],
+        }
+        # 1. Open rules, finish/skip rules -> returns cleanly to starter_speed (no ghost undo)
+        st = MatchState("أ", "ب", q_data=q_data, play_rules=False)
+        sd = st.to_dict()
+        dispatch_web_action(st, "open_rules", {}, sd)
+        self.assertEqual(st.phase, "rules_intro")
+        dispatch_web_action(st, "finish_rules", {}, sd)
+        self.assertEqual(st.phase, "starter_speed")
+        self.assertEqual(st.starter_idx, 0)
+        self.assertFalse(sd["can_undo"])
+
+        # 2. Answer starter speed (correct -> round_1) hides/blocks open_rules, undo restores it completely
+        dispatch_web_action(st, "set_starter", {"team": "أ"}, sd)
+        self.assertEqual(st.phase, "round_1")
+        dispatch_web_action(st, "open_rules", {}, sd)
+        self.assertEqual(st.phase, "round_1")
+        dispatch_web_action(st, "undo", {}, sd)
+        self.assertEqual(st.phase, "starter_speed")
+        self.assertEqual(st.starter_idx, 0)
+        self.assertEqual(st.history, [])
+        dispatch_web_action(st, "open_rules", {}, sd)
+        self.assertEqual(st.phase, "rules_intro")
+        dispatch_web_action(st, "finish_rules", {}, sd)
+
+        # 3. After wrong/next_starter on first starter question: open_rules is blocked; undo restores it
+        st2 = MatchState("أ", "ب", q_data=q_data, play_rules=False)
+        sd2 = st2.to_dict()
+        dispatch_web_action(st2, "next_starter", {}, sd2)
+        self.assertEqual(st2.starter_idx, 1)
+        dispatch_web_action(st2, "open_rules", {}, sd2)
+        self.assertEqual(st2.phase, "starter_speed")
+        dispatch_web_action(st2, "undo", {}, sd2)
+        self.assertEqual(st2.phase, "starter_speed")
+        self.assertEqual(st2.starter_idx, 0)
+        dispatch_web_action(st2, "open_rules", {}, sd2)
+        self.assertEqual(st2.phase, "rules_intro")
 
 
 if __name__ == "__main__":

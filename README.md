@@ -1,4 +1,4 @@
-# ثقف نفسك (Thaqqaf Nafsak) - الإصدار v7.2.0
+# ثقف نفسك (Thaqqaf Nafsak) - الإصدار v7.3.0
 ## إضافة رسمية لقارئ الشاشة NVDA لإدارة وتحكيم مسابقات المعلومات العامة
 
 إضافة متكاملة ومستقلة تماماً (Zero-Dependency) مخصصة لقارئ الشاشة NVDA، صُممت لمساعدة مقدمي ومحكمي المسابقات الثقافية من المكفوفين (د. إبراهيم وفريد محمد) على إدارة وتحكيم مسابقات المعلومات العامة الإذاعية بدقة واحترافية عالية.
@@ -7,7 +7,7 @@
 
 ### روابط التحميل والتوثيق المباشرة
 
-- **[تحميل حزمة الإضافة الرسمية للإصدار السابع (thaqqaf_nafsak-7.2.0.nvda-addon)](https://github.com/farid5006/thaqqaf-nafsak/raw/main/dist/thaqqaf_nafsak-7.2.0.nvda-addon)**
+- **[تحميل حزمة الإضافة الرسمية للإصدار السابع (thaqqaf_nafsak-7.3.0.nvda-addon)](https://github.com/farid5006/thaqqaf-nafsak/raw/main/dist/thaqqaf_nafsak-7.3.0.nvda-addon)**
 - **[سجل مستجدات الإصدار الثالث (CHANGELOG_v3.md)](CHANGELOG_v3.md)**
 - **[سجل المستجدات والتحولات الهندسية الشاملة للإصدار الثاني (CHANGELOG_v2.md)](CHANGELOG_v2.md)**
 - **[مستودع المشروع على GitHub](https://github.com/farid5006/thaqqaf-nafsak)**
@@ -88,7 +88,7 @@
 ### طريقة التثبيت والتشغيل
 
 1. **تثبيت حزمة الإضافة:**
-   - حمّل الحزمة المباشرة: [thaqqaf_nafsak-7.2.0.nvda-addon](https://github.com/farid5006/thaqqaf-nafsak/raw/main/dist/thaqqaf_nafsak-7.2.0.nvda-addon).
+   - حمّل الحزمة المباشرة: [thaqqaf_nafsak-7.3.0.nvda-addon](https://github.com/farid5006/thaqqaf-nafsak/raw/main/dist/thaqqaf_nafsak-7.3.0.nvda-addon).
    - اضغط Enter على ملف الإضافة لتثبيتها في NVDA ثم وافق على إعادة تشغيل قارئ الشاشة.
 2. **بدء المباراة:**
    - اضغط `NVDA + N` -> توجه إلى قائمة **أدوات** (Tools) -> **ثقف نفسك - مسابقة المعلومات العامة...**.

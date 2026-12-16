@@ -40,4 +40,5 @@ def restore_match_state(act_m: Dict[str, Any], q_data: Dict[str, Any], used_ids=
     if act_m.get("history"): st.history = copy.deepcopy(act_m["history"])
     if act_m.get("current_question"): st.current_question = copy.deepcopy(act_m["current_question"])
     if act_m.get("previous_question"): st.previous_question = copy.deepcopy(act_m["previous_question"])
+    st.rules_completed = bool(act_m.get("rules_completed", False))
     return st

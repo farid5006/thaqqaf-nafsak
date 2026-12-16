@@ -359,6 +359,7 @@
         <button id="btn-starter-a" onclick="setStarterTeam(currentState.team_a)">أجاب الفريق الأول (يبدأ أولاً)</button>
         <button id="btn-starter-b" onclick="setStarterTeam(currentState.team_b)">أجاب الفريق الثاني (يبدأ أولاً)</button>
         <button id="btn-starter-next" class="btn-secondary" onclick="nextStarterQuestion()">لم يجب أحد (سؤال سرعة آخر)</button>
+        <button id="btn-starter-rules" type="button" class="btn-primary" onclick="openRulesFromStarter()" style="display: none;" aria-hidden="true">تشغيل القواعد الصوتية</button>
       </div>
     </section>
 
@@ -933,6 +934,11 @@
           playHostSound(playCorrect);
         } else if (ev.action === 'wrong' || ev.action === 'next_starter' || ev.action === 'penalty') {
           playHostSound(playWrong);
+        } else if (ev.action === 'open_rules') {
+          rulesAutoStarted = false;
+          rulesFinishing = false;
+          startRulesAudioIfNeeded();
+          return;
         } else if (ev.action === 'finish_rules') {
           const el = document.getElementById('audio-rules');
           if (el) { el.pause(); el.currentTime = 0; }
@@ -1107,6 +1113,12 @@
         document.getElementById('btn-starter-a').textContent = `أجاب ${currentState.team_a} (${currentState.team_a} يبدأ)`;
         document.getElementById('btn-starter-b').textContent = `أجاب ${currentState.team_b} (${currentState.team_b} يبدأ)`;
         document.getElementById('btn-starter-next').textContent = 'لم يجب أحد (سؤال سرعة آخر)';
+        const rulesBtn = document.getElementById('btn-starter-rules');
+        if (rulesBtn) {
+          const showRulesBtn = (currentState.starter_idx || 0) === 0 && (!currentState.history || currentState.history.length === 0);
+          rulesBtn.style.display = showRulesBtn ? 'inline-block' : 'none';
+          rulesBtn.setAttribute('aria-hidden', showRulesBtn ? 'false' : 'true');
+        }
         document.getElementById('timer-box').style.display = 'none';
         document.getElementById('answer-container').style.display = 'block';
       } else if (isR2Select) {
@@ -1313,6 +1325,19 @@
       });
       await fetchState();
       focusQuestion();
+    }
+
+    async function openRulesFromStarter() {
+      if (currentState.phase !== 'starter_speed') return;
+      rulesAutoStarted = false;
+      rulesFinishing = false;
+      await apiFetch('/api/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'open_rules'})
+      });
+      lastStateJson = '';
+      await fetchState();
     }
 
     async function nextStarterQuestion() {
