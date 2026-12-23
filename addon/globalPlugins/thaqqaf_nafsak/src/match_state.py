@@ -7,7 +7,7 @@ class MatchState:
     def __init__(self, team_a: str, team_b: str, q_data: Optional[Dict[str, Any]] = None, match_id: Optional[str] = None, used_ids=None, tournament: Optional[str] = None, rep_pct: int = 0, play_rules: bool = False):
         self.match_id, self.team_a, self.team_b, self.tournament = match_id or str(uuid.uuid4())[:8], team_a, team_b, (tournament or "")
         self.rep_pct, self.starting_team, self.active_team = rep_pct, team_a, team_a
-        self.scores, self.lifelines = {team_a: 0, team_b: 0}, {team_a: 4, team_b: 4}
+        self.scores, self.lifelines = {team_a: 0, team_b: 0}, {team_a: 5, team_b: 5}
         self.q_data = q_data or {"starter_speed": [], "round_1": {}, "round_2": {}, "round_3": []}
         base_phase = "starter_speed" if q_data and q_data.get("starter_speed") else "round_1"
         self.used_ids, self.phase = set(used_ids or []), ("rules_intro" if play_rules else base_phase)
@@ -70,7 +70,7 @@ class MatchState:
             return False
         self.phase = "rules_intro"; self._init_first_question(); return True
     def get_timer_duration(self) -> int:
-        return {"starter_speed": 15, "round_1": 45, "round_2": 30, "round_3": 15, "tie_breaker": 15}.get(self.phase, 15)
+        return {"starter_speed": 10, "round_1": 20, "round_2": 15, "round_3": 10, "tie_breaker": 10}.get(self.phase, 10)
     def next_starter_question(self):
         self._record_previous_question()
         starters = self.q_data.get("starter_speed", [])

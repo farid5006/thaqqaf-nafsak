@@ -384,9 +384,9 @@
       <h3 id="controls-heading" class="sr-only">أزرار التحكم بالمباراة</h3>
       <div class="btn-group">
         <button id="btn-timer" onclick="toggleTimer()">تشغيل المؤقت</button>
-        <button id="btn-lifeline" class="btn-warning" onclick="handleChoicesShortcut()">طلب كشف الخيارات (متبقي: 4)</button>
+        <button id="btn-lifeline" class="btn-warning" onclick="handleChoicesShortcut()">طلب كشف الخيارات (متبقي: 5)</button>
         <button id="btn-correct" onclick="submitAnswer(true)">إجابة صحيحة (احتساب نقطة)</button>
-        <button id="btn-wrong" class="btn-danger" onclick="submitAnswer(false)">إجابة خاطئة (تحويل السؤال)</button>
+        <button id="btn-wrong" class="btn-danger" onclick="submitAnswer(false)">إجابة خاطئة (السؤال التالي)</button>
         <button id="btn-replace" class="btn-secondary" onclick="replaceQuestion()">استبدال السؤال (سؤال احتياطي)</button>
         <button id="btn-prev-answer" class="btn-secondary" onclick="announcePreviousAnswer()">إجابة السؤال السابق سمعياً [Ctrl+9]</button>
         <button id="btn-undo" class="btn-warning" onclick="undoLastAction()">التراجع عن آخر حركة [Ctrl+0]</button>
@@ -399,7 +399,7 @@
     <section id="tie-controls" style="display: none;" aria-labelledby="tie-heading">
       <h3 id="tie-heading" class="sr-only">أزرار كسر التعادل</h3>
       <div class="btn-group">
-        <button onclick="toggleTimer(15)">تشغيل مؤقت كسر التعادل (15 ثانية)</button>
+        <button onclick="toggleTimer(10)">تشغيل مؤقت كسر التعادل (10 ثوانٍ)</button>
         <button id="btn-tie-a" onclick="submitTieAnswer(currentState.team_a)">أجاب الفريق الأول (نقطة الفوز)</button>
         <button id="btn-tie-b" onclick="submitTieAnswer(currentState.team_b)">أجاب الفريق الثاني (نقطة الفوز)</button>
         <button id="btn-tie-replace" class="btn-secondary" onclick="replaceQuestion()">سؤال آخر لكسر التعادل</button>
@@ -433,7 +433,7 @@
         <li><strong style="color: #58a6ff;">مفتاح 3 (أو Ctrl + 3 أو مسافة):</strong> تشغيل / إيقاف مؤقت / استئناف المؤقت.</li>
         <li><strong style="color: #58a6ff;">مفتاح 4 (أو Ctrl + 4 أو حرف ا):</strong> طلب كشف الخيارات وإيقاف المؤقت مؤقتاً، وإعادة قراءتها.</li>
         <li><strong style="color: #58a6ff;">مفتاح 5 (أو Ctrl + 5):</strong> إجابة صحيحة واحتساب نقطة (وفي سؤال السرعة التمهيدي وكسر التعادل: يفتح مربع اختيار الفريق الفائز).</li>
-        <li><strong style="color: #58a6ff;">مفتاح 6 (أو Ctrl + 6):</strong> إجابة خاطئة وتحويل السؤال (أو سؤال سرعة آخر في السرعة التمهيدية).</li>
+        <li><strong style="color: #58a6ff;">مفتاح 6 (أو Ctrl + 6):</strong> إجابة خاطئة والانتقال للسؤال التالي (أو سؤال سرعة آخر في السرعة التمهيدية).</li>
         <li><strong style="color: #58a6ff;">Ctrl + 9:</strong> نطق إجابة السؤال السابق سمعياً فقط دون عرضها على الشاشة.</li>
         <li><strong style="color: #58a6ff;">Ctrl + 0:</strong> التراجع عن آخر حركة والعودة بالسؤال السابق.</li>
         <li><strong style="color: #58a6ff;">Ctrl + K:</strong> تفعيل التحكيم المساعد عن بُعد ونسخ رابط الجلسة المشفّر إلى الحافظة (على جهاز المضيف).</li>
@@ -851,26 +851,26 @@
     function getQuestionNumbers() {
       const phase = currentState.phase;
       const qIdx = currentState.q_idx || 0;
-      let teamQNum = 1, teamTotal = 12, roundQNum = qIdx + 1, roundTotal = currentState.queue_len || 24, matchQNum = qIdx + 1, matchTotal = 48;
+      let teamQNum = 1, teamTotal = 16, roundQNum = qIdx + 1, roundTotal = currentState.queue_len || 32, matchQNum = qIdx + 1, matchTotal = 64;
 
       if (phase === 'round_1') {
         teamQNum = Math.floor(qIdx / 2) + 1;
-        teamTotal = 12;
+        teamTotal = 16;
         roundQNum = qIdx + 1;
-        roundTotal = currentState.queue_len || 24;
+        roundTotal = currentState.queue_len || 32;
         matchQNum = qIdx + 1;
       } else if (phase === 'round_2') {
-        teamQNum = qIdx < 6 ? (qIdx + 1) : (qIdx - 6 + 1);
-        teamTotal = 6;
+        teamQNum = qIdx < 8 ? (qIdx + 1) : (qIdx - 8 + 1);
+        teamTotal = 8;
         roundQNum = qIdx + 1;
-        roundTotal = currentState.queue_len || 12;
-        matchQNum = 24 + qIdx + 1;
+        roundTotal = currentState.queue_len || 16;
+        matchQNum = 32 + qIdx + 1;
       } else if (phase === 'round_3') {
-        teamQNum = qIdx < 6 ? (qIdx + 1) : (qIdx - 6 + 1);
-        teamTotal = 6;
+        teamQNum = qIdx < 8 ? (qIdx + 1) : (qIdx - 8 + 1);
+        teamTotal = 8;
         roundQNum = qIdx + 1;
-        roundTotal = currentState.queue_len || 12;
-        matchQNum = 36 + qIdx + 1;
+        roundTotal = currentState.queue_len || 16;
+        matchQNum = 48 + qIdx + 1;
       }
       return { teamQNum, teamTotal, roundQNum, roundTotal, matchQNum, matchTotal };
     }
@@ -902,10 +902,10 @@
       const q = currentState.current_question || {};
       const field = q.field || 'عام';
       const team = currentState.active_team || '';
-      const isRebound = currentState.is_rebound ? 'سؤال محول' : 'سؤال أصلي';
+      const reboundSuffix = currentState.is_rebound ? ' (سؤال محول)' : '';
       const nums = getQuestionNumbers();
 
-      return `${roundName}. المجال: ${field}. دور فريق ${team} (${isRebound}). سؤال الفريق: رقم ${nums.teamQNum} من ${nums.teamTotal}. السؤال العام للمباراة: رقم ${nums.matchQNum} من ${nums.matchTotal}.`;
+      return `${roundName}. المجال: ${field}. دور فريق ${team}${reboundSuffix}. سؤال الفريق: رقم ${nums.teamQNum} من ${nums.teamTotal}. السؤال العام للمباراة: رقم ${nums.matchQNum} من ${nums.matchTotal}.`;
     }
 
     function handleIncomingRemoteEvent(ev) {
@@ -1033,11 +1033,14 @@
       if (!currentPhase) return;
       if (lastObservedPhase === null) {
         lastObservedPhase = currentPhase;
-        if (currentPhase === 'round_2' && (currentState.q_idx || 0) > 6) teamTransitionAnnouncedR2 = true;
-        if (currentPhase === 'round_3' && (currentState.q_idx || 0) > 6) teamTransitionAnnouncedR3 = true;
+        if (currentPhase === 'round_2' && (currentState.q_idx || 0) >= 8) teamTransitionAnnouncedR2 = true;
+        if (currentPhase === 'round_3' && (currentState.q_idx || 0) >= 8) teamTransitionAnnouncedR3 = true;
         return;
       }
       if (lastObservedPhase !== currentPhase) {
+        if (currentPhase === 'rules_intro') {
+          rulesFinishing = false;
+        }
         if (lastObservedPhase === 'round_1' && currentPhase === 'round_2_selection') {
           playHostSound(typeof playChime === 'function' ? playChime : null);
           announce('انتهت الفقرة الأولى. نحن الآن في الفقرة الثانية: اختر مجالك.');
@@ -1057,7 +1060,7 @@
       }
 
       // الانتقال لأسئلة الفريق الثاني في الفقرة الثانية (اختر مجالك)
-      if (currentPhase === 'round_2' && currentState.q_idx === 6 && !currentState.is_rebound && !teamTransitionAnnouncedR2) {
+      if (currentPhase === 'round_2' && currentState.q_idx === 8 && !currentState.is_rebound && !teamTransitionAnnouncedR2) {
         teamTransitionAnnouncedR2 = true;
         playHostSound(typeof playChime === 'function' ? playChime : null);
         const q = currentState.current_question || {};
@@ -1069,7 +1072,7 @@
       }
 
       // الانتقال لأسئلة الفريق الثاني في الفقرة الثالثة (أسئلة السرعة)
-      if (currentPhase === 'round_3' && currentState.q_idx === 6 && !currentState.is_rebound && !teamTransitionAnnouncedR3) {
+      if (currentPhase === 'round_3' && currentState.q_idx === 8 && !currentState.is_rebound && !teamTransitionAnnouncedR3) {
         teamTransitionAnnouncedR3 = true;
         playHostSound(typeof playChime === 'function' ? playChime : null);
         const q = currentState.current_question || {};
@@ -1195,7 +1198,7 @@
       // أزرار التحكم وقواعد الفقرات
       if (isNormal) {
         const isR1 = phase === 'round_1';
-        const remLifelines = currentState.lifelines ? (currentState.lifelines[currentState.active_team] !== undefined ? currentState.lifelines[currentState.active_team] : 4) : 4;
+        const remLifelines = currentState.lifelines ? (currentState.lifelines[currentState.active_team] !== undefined ? currentState.lifelines[currentState.active_team] : 5) : 5;
         const lifelineBtn = document.getElementById('btn-lifeline');
         lifelineBtn.style.display = isR1 ? 'inline-block' : 'none';
         if (currentState.options_revealed) {
@@ -1213,10 +1216,10 @@
         }
 
         const wrongBtn = document.getElementById('btn-wrong');
-        wrongBtn.textContent = currentState.is_rebound ? 'إجابة خاطئة (السؤال التالي)' : 'إجابة خاطئة (تحويل السؤال)';
+        wrongBtn.textContent = 'إجابة خاطئة (السؤال التالي)';
 
         const timerBtn = document.getElementById('btn-timer');
-        const dur = phase === 'round_2' ? 30 : (phase === 'round_3' ? 15 : 45);
+        const dur = phase === 'round_2' ? 15 : ((phase === 'round_3' || phase === 'tie_breaker') ? 10 : 20);
         if (currentState.is_rebound) {
           timerBtn.disabled = true;
           timerBtn.textContent = 'بدون مؤقت (سؤال محوّل للمنافس)';
@@ -1286,9 +1289,9 @@
       const counts = currentState.r2_field_counts || {};
       if (f1 === f2) {
         const available = counts[f1] || 0;
-        if (available < 12) {
+        if (available < 16) {
           alertBox.style.display = 'block';
-          alertBox.textContent = `تنبيه: مجال [${f1}] يحتوي على ${available} أسئلة فقط (يكفي فريقاً واحداً). لاختياره لكلا الفريقين معاً يجب توفير 12 سؤالاً في الملف (6 لكل فريق دون تكرار). يرجى اختيار مجال مختلف لأحد الفريقين.`;
+          alertBox.textContent = `تنبيه: مجال [${f1}] يحتوي على ${available} أسئلة فقط (يكفي فريقاً واحداً). لاختياره لكلا الفريقين معاً يجب توفير 16 سؤالاً في الملف (8 لكل فريق دون تكرار). يرجى اختيار مجال مختلف لأحد الفريقين.`;
           btn.disabled = true;
           return false;
         }
@@ -1383,10 +1386,10 @@
       const btn = document.getElementById('btn-timer');
       const box = document.getElementById('timer-box');
       if (!timerRunning) {
-        let dur = customDur || (currentState.phase === 'round_2' ? 30 : (currentState.phase === 'round_3' ? 15 : 45));
+        let dur = customDur || (currentState.phase === 'round_2' ? 15 : ((currentState.phase === 'round_3' || currentState.phase === 'tie_breaker') ? 10 : 20));
         startTimer(dur, (sec) => {
           box.textContent = sec;
-          if (sec <= 15) box.className = 'timer-display timer-warning';
+          if (sec <= 5) box.className = 'timer-display timer-warning';
           else box.className = 'timer-display';
         }, () => {
           if (btn) btn.textContent = 'إعادة تشغيل المؤقت';
@@ -1730,7 +1733,7 @@
           announce('المرحلة الحالية: القواعد الصوتية للمسابقة. اضغط مسافة أو 3 للتشغيل والإيقاف المؤقت، أو استخدم زر التخطي على الشاشة للانتقال لسؤال السرعة.');
           return;
         }
-        if ((e.ctrlKey && (code === 'Digit3' || key === '3' || kc === 51)) || (!inInput && isDigit3) || code === 'Space') {
+        if ((e.ctrlKey && (code === 'Digit3' || code === 'Numpad3' || key === '3' || key === '٣' || kc === 51 || kc === 99)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit3) || (!e.ctrlKey && !e.altKey && code === 'Space')) {
           e.preventDefault();
           toggleRulesAudio();
           return;
@@ -1769,14 +1772,14 @@
       }
 
       // 2. رقم 1 (مع Ctrl أو بمفرده): نطق نص السؤال الحالي ونقل التركيز له
-      if ((e.ctrlKey && (code === 'Digit1' || key === '1' || kc === 49)) || (!inInput && isDigit1)) {
+      if ((e.ctrlKey && (code === 'Digit1' || code === 'Numpad1' || key === '1' || key === '١' || kc === 49 || kc === 97)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit1)) {
         e.preventDefault();
         focusQuestion();
         return;
       }
 
       // 3. رقم 2 (مع Ctrl أو بمفرده): نطق الإجابة النموذجية فوراً (وضغطه مرتين خلال ثانية ينطق المعلومة الإضافية)
-      if ((e.ctrlKey && (code === 'Digit2' || key === '2' || kc === 50)) || (!inInput && isDigit2)) {
+      if ((e.ctrlKey && (code === 'Digit2' || code === 'Numpad2' || key === '2' || key === '٢' || kc === 50 || kc === 98)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit2)) {
         e.preventDefault();
         announceAnswer();
         return;
@@ -1790,21 +1793,21 @@
       }
 
       // 4. رقم 3 (مع Ctrl أو بمفرده) أو مسافة: تشغيل أو إيقاف أو استئناف المؤقت
-      if ((e.ctrlKey && (code === 'Digit3' || key === '3' || kc === 51)) || (!inInput && isDigit3) || code === 'Space') {
+      if ((e.ctrlKey && (code === 'Digit3' || code === 'Numpad3' || key === '3' || key === '٣' || kc === 51 || kc === 99)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit3) || (!e.ctrlKey && !e.altKey && code === 'Space')) {
         e.preventDefault();
         toggleTimer();
         return;
       }
 
       // 5. رقم 4 (مع Ctrl أو بمفرده) أو حرف h / ا: طلب كشف الخيارات / إعادة قراءتها
-      if ((e.ctrlKey && (code === 'Digit4' || key === '4' || kc === 52)) || (!inInput && isDigit4) || (!inInput && (key === 'h' || key === 'H' || key === 'ا'))) {
+      if ((e.ctrlKey && (code === 'Digit4' || code === 'Numpad4' || key === '4' || key === '٤' || kc === 52 || kc === 100)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit4) || (!inInput && !e.ctrlKey && !e.altKey && (key === 'h' || key === 'H' || key === 'ا'))) {
         e.preventDefault();
         handleChoicesShortcut();
         return;
       }
 
       // 6. رقم 5 (مع Ctrl أو بمفرده): فتح مربع اختيار الفريق في السرعة وكسر التعادل، أو إجابة صحيحة واحتساب نقطة
-      if ((e.ctrlKey && (code === 'Digit5' || key === '5' || kc === 53)) || (!inInput && isDigit5)) {
+      if ((e.ctrlKey && (code === 'Digit5' || code === 'Numpad5' || key === '5' || key === '٥' || kc === 53 || kc === 101)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit5)) {
         e.preventDefault();
         if (currentState.phase === 'round_2_selection') {
           announce('لا يمكن احتساب نقاط أثناء مرحلة اختيار المجالات. يرجى تأكيد المجالات أولاً.');
@@ -1818,8 +1821,8 @@
         return;
       }
 
-      // 7. رقم 6 (مع Ctrl أو بمفرده): لم يجب أحد في السرعة التمهيدية، أو إجابة خاطئة وتحويل السؤال
-      if ((e.ctrlKey && (code === 'Digit6' || key === '6' || kc === 54)) || (!inInput && isDigit6)) {
+      // 7. رقم 6 (مع Ctrl أو بمفرده): لم يجب أحد في السرعة التمهيدية، أو إجابة خاطئة والانتقال للسؤال التالي
+      if ((e.ctrlKey && (code === 'Digit6' || code === 'Numpad6' || key === '6' || key === '٦' || kc === 54 || kc === 102)) || (!inInput && !e.ctrlKey && !e.altKey && isDigit6)) {
         e.preventDefault();
         if (currentState.phase === 'round_2_selection') {
           announce('لا يوجد سؤال نشط حالياً.');
@@ -1906,20 +1909,24 @@
     async function finishRulesIntro() {
       if (rulesFinishing) return;
       rulesFinishing = true;
-      const el = document.getElementById('audio-rules');
-      if (el) { el.pause(); el.currentTime = 0; }
-      playHostSound(typeof playChime === 'function' ? playChime : null);
-      await apiFetch('/api/action', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({action: 'finish_rules'})
-      });
-      rulesAutoStarted = false;
-      lastStateJson = '';
-      await fetchState();
-      announce('انتهت القواعد الصوتية. نبدأ الآن بسؤال السرعة لتحديد الفريق البادئ.');
-      justAnnouncedTransition = true;
-      setTimeout(() => { justAnnouncedTransition = false; focusQuestion(); }, 1800);
+      try {
+        const el = document.getElementById('audio-rules');
+        if (el) { el.pause(); el.currentTime = 0; }
+        playHostSound(typeof playChime === 'function' ? playChime : null);
+        await apiFetch('/api/action', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({action: 'finish_rules'})
+        });
+        rulesAutoStarted = false;
+        lastStateJson = '';
+        await fetchState();
+        announce('انتهت القواعد الصوتية. نبدأ الآن بسؤال السرعة لتحديد الفريق البادئ.');
+        justAnnouncedTransition = true;
+        setTimeout(() => { justAnnouncedTransition = false; focusQuestion(); }, 1800);
+      } finally {
+        rulesFinishing = false;
+      }
     }
 
     let isPolling = false;

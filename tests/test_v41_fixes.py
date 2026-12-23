@@ -22,6 +22,7 @@ def _full_match_q_data():
     r1_fields = [
         "إسلاميات", "لغة عربية", "أدب", "فنون", "حيوان", "نبات",
         "تاريخ", "سيرة", "جغرافيا", "تقنية", "ألغاز", "رياضة",
+        "علوم", "صحة", "كتب", "فلسفة",
     ]
     round_1 = {}
     for f_idx, field in enumerate(r1_fields):
@@ -45,7 +46,7 @@ def _full_match_q_data():
                 "field": "قدرات ذهنية",
                 "correct_answer": f"ج قدرات {i + 1}",
             }
-            for i in range(8)
+            for i in range(10)
         ],
         "إسلاميات": [
             {
@@ -54,7 +55,7 @@ def _full_match_q_data():
                 "field": "إسلاميات",
                 "correct_answer": f"ج إسلاميات {i + 1}",
             }
-            for i in range(8)
+            for i in range(10)
         ],
     }
 
@@ -65,7 +66,7 @@ def _full_match_q_data():
             "field": "سرعة",
             "correct_answer": f"ج3_{i + 1}",
         }
-        for i in range(15)
+        for i in range(20)
     ]
 
     starter_speed = [
@@ -96,103 +97,77 @@ class TestV41Fixes(unittest.TestCase):
         self._env.stop()
         self._tmp.cleanup()
 
-    def test_dec03_bug1_undo_on_rebound_preserves_all_24_r1_questions(self):
-        """محاكاة دقيقة لسؤال 18 في مباراة 3 ديسمبر:
-        خطأ أول (تحويل) -> خطأ ثانٍ بالسهو -> Ctrl+0 (تراجع) -> Ctrl+5 (صح للمنافس)
-        مع ضمان عدم إسقاط أي سؤال ولعب الـ 24 سؤالاً كاملة."""
+    def test_v8_wrong_advances_directly_and_undo_preserves_all_32_r1_questions(self):
+        """قواعد v8.0: الإجابة الخاطئة تنتقل مباشرة دون تحويل، والتراجع يستعيد السؤال والوسيلة بدقة عبر 32 سؤالاً."""
         st = match_state.MatchState("سيلفر بوليت", "الفرسان", q_data=_full_match_q_data())
         s_dict = st.to_dict()
         action_dispatcher.dispatch_web_action(st, "set_starter", {"team": "سيلفر بوليت"}, s_dict)
         self.assertEqual(st.phase, "round_1")
-        self.assertEqual(len(st.queue), 24)
+        self.assertEqual(len(st.queue), 32)
 
         played_ids = []
-        # لعب الأسئلة 1..17 (q_idx 0..16)
         for _ in range(17):
             played_ids.append(st.current_question["id"])
             action_dispatcher.dispatch_web_action(st, "correct", {"team": st.active_team}, s_dict)
 
-        # نحن الآن عند السؤال 18 (q_idx = 17)، دور الفرسان
         self.assertEqual(st.q_idx, 17)
         q18_id = st.current_question["id"]
         q19_id = st.queue[18][1]["id"]
         owner_q18 = st.active_team
-        rebound_team = "سيلفر بوليت" if owner_q18 == "الفرسان" else "الفرسان"
-        score_rebound_before = st.scores[rebound_team]
-        r_score_rebound_before = st.r_scores["round_1"][rebound_team]
+        score_before = st.scores[owner_q18]
 
-        # 1. طلب الخيارات ثم إجابة خاطئة -> تحويل للمنافس
+        # طلب الخيارات ثم خطأ -> انتقال مباشر للسؤال التالي (بدون تحويل)
         action_dispatcher.dispatch_web_action(st, "lifeline", {"team": owner_q18}, s_dict)
         self.assertTrue(st.options_revealed)
         action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, rebound_team)
-        self.assertEqual(st.q_idx, 17)
-        rebounds_after_pass = st.rebounds
-
-        # 2. ضغطة خطأ بالسهو على التحويل -> انتقال إلى q_idx = 18 (Q19)
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
+        self.assertFalse(st.is_rebound)
+        self.assertEqual(st.rebounds, 0)
         self.assertEqual(st.q_idx, 18)
         self.assertEqual(st.current_question["id"], q19_id)
-        self.assertFalse(st.is_rebound)
 
-        # 3. تراجع Ctrl+0 -> عودة دقيقة إلى حالة التحويل النشط للسؤال 18
+        # تراجع Ctrl+0 -> عودة دقيقة للسؤال 18 مع إبقاء الخيارات مكشوفة
         action_dispatcher.dispatch_web_action(st, "undo", {}, s_dict)
         self.assertEqual(st.q_idx, 17)
         self.assertEqual(st.current_question["id"], q18_id)
-        self.assertEqual(st.active_team, rebound_team)
-        self.assertTrue(st.is_rebound)
+        self.assertEqual(st.active_team, owner_q18)
         self.assertTrue(st.options_revealed)
-        self.assertEqual(st.rebounds, rebounds_after_pass)
-        self.assertEqual(len(st.queue), 24)
-        self.assertEqual(st.scores[rebound_team], score_rebound_before)
+        self.assertEqual(len(st.queue), 32)
 
-        # 4. تصحيح Ctrl+5 (حتى لو أرسلت الواجهة اسم الفريق القديم بالخطأ)
+        # تصحيح Ctrl+5 -> احتساب النقطة لمالك السؤال 18 والانتقال لـ Q19
         played_ids.append(st.current_question["id"])
         action_dispatcher.dispatch_web_action(st, "correct", {"team": owner_q18}, s_dict)
-        self.assertEqual(st.scores[rebound_team], score_rebound_before + 1)
-        self.assertEqual(st.r_scores["round_1"][rebound_team], r_score_rebound_before + 1)
+        self.assertEqual(st.scores[owner_q18], score_before + 1)
         self.assertEqual(st.q_idx, 18)
-        self.assertEqual(st.current_question["id"], q19_id)
-        self.assertFalse(st.is_rebound)
 
-        # 5. استكمال الأسئلة المتبقية (19..24) — يجب أن تكون 6 أسئلة بالضبط ليصبح المجموع 24
         while st.phase == "round_1":
             played_ids.append(st.current_question["id"])
             action_dispatcher.dispatch_web_action(st, "correct", {"team": st.active_team}, s_dict)
 
         self.assertEqual(st.phase, "round_2_selection")
-        self.assertEqual(len(played_ids), 24)
-        self.assertEqual(len(set(played_ids)), 24)
+        self.assertEqual(len(played_ids), 32)
+        self.assertEqual(len(set(played_ids)), 32)
 
-    def test_undo_directly_from_rebound_restores_original_team_and_rebound_counters(self):
-        """التراجع مباشرةً بعد التحويل الأول يعيد الدور للفريق الأصلي ويُلغي زيادة عداد التحويلات."""
+    def test_undo_after_wrong_restores_original_team_without_rebound(self):
+        """التراجع بعد إجابة خاطئة يعيد الدور والسؤال للفريق الأصلي دون أي تحويل."""
         st = match_state.MatchState("سيلفر بوليت", "الفرسان", q_data=_full_match_q_data())
         s_dict = st.to_dict()
         action_dispatcher.dispatch_web_action(st, "set_starter", {"team": "الفرسان"}, s_dict)
 
         q0_id = st.current_question["id"]
         self.assertEqual(st.active_team, "الفرسان")
-        self.assertEqual(st.rebounds, 0)
-
         action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "سيلفر بوليت")
-        self.assertEqual(st.rebounds, 1)
-        self.assertEqual(st.r_rebounds["round_1"], 1)
+        self.assertFalse(st.is_rebound)
+        self.assertEqual(st.q_idx, 1)
+        self.assertEqual(st.rebounds, 0)
 
         action_dispatcher.dispatch_web_action(st, "undo", {}, s_dict)
         self.assertFalse(st.is_rebound)
         self.assertEqual(st.active_team, "الفرسان")
         self.assertEqual(st.q_idx, 0)
         self.assertEqual(st.current_question["id"], q0_id)
-        self.assertEqual(st.rebounds, 0)
-        self.assertEqual(st.r_rebounds["round_1"], 0)
 
     def test_dec03_bug2_round2_undo_then_replace_stays_in_slot_owner_field(self):
-        """محاكاة دقيقة لثغرة الفقرة الثانية في مباراة 3 ديسمبر:
-        فريق سيلفر بوليت (قدرات ذهنية) يخطئ -> تحويل للفرسان (إسلاميات) -> يخطئ -> تراجع Ctrl+0 -> استبدال.
-        يجب أن يبقى السؤال البديل من مجال 'قدرات ذهنية' (سيلفر بوليت) ولا يقفز أبداً إلى 'إسلاميات'."""
+        """الفقرة الثانية (16 سؤالاً = 8 لكل فريق): التراجع والاستبدال يبقيان في مجال الفريق الأصلي."""
         st = match_state.MatchState("سيلفر بوليت", "الفرسان", q_data=_full_match_q_data())
         s_dict = st.to_dict()
         st.starting_team = "سيلفر بوليت"
@@ -204,111 +179,76 @@ class TestV41Fixes(unittest.TestCase):
             s_dict,
         )
         self.assertEqual(st.phase, "round_2")
-        self.assertEqual(len(st.queue), 12)
+        self.assertEqual(len(st.queue), 16)
         self.assertEqual(st.active_team, "سيلفر بوليت")
         self.assertEqual(st.current_question["field"], "قدرات ذهنية")
         q1_orig_id = st.current_question["id"]
 
-        # 1. خطأ سيلفر بوليت -> تحويل للفرسان
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "الفرسان")
-        self.assertEqual(st.q_idx, 0)
-
-        # 2. خطأ الفرسان -> انتقال للسؤال الثاني
         action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
         self.assertEqual(st.q_idx, 1)
         self.assertFalse(st.is_rebound)
 
-        # 3. تراجع Ctrl+0 -> العودة لحالة التحويل عند q_idx = 0
         action_dispatcher.dispatch_web_action(st, "undo", {}, s_dict)
         self.assertEqual(st.q_idx, 0)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "الفرسان")
+        self.assertEqual(st.active_team, "سيلفر بوليت")
 
-        # 4. استبدال السؤال -> يجب أن يسحب سؤالاً من 'قدرات ذهنية' ويعيد الدور إلى 'سيلفر بوليت'
         action_dispatcher.dispatch_web_action(st, "replace_question", {}, s_dict)
         self.assertEqual(st.q_idx, 0)
-        self.assertFalse(st.is_rebound)
         self.assertEqual(st.active_team, "سيلفر بوليت")
         self.assertEqual(st.current_question["field"], "قدرات ذهنية")
         self.assertNotEqual(st.current_question["id"], q1_orig_id)
-        self.assertEqual(st.queue[0][0], "سيلفر بوليت")
-        self.assertEqual(st.queue[0][1]["field"], "قدرات ذهنية")
-        self.assertEqual(st.rebounds, 0)
-        self.assertEqual(st.r_rebounds["round_2"], 0)
 
-        # التحقق من سلامة كامل طابور الفقرة الثانية: 6 قدرات ذهنية لسيلفر بوليت + 6 إسلاميات للفرسان
-        for i in range(6):
+        for i in range(8):
             self.assertEqual(st.queue[i][0], "سيلفر بوليت")
             self.assertEqual(st.queue[i][1]["field"], "قدرات ذهنية")
-        for i in range(6, 12):
+        for i in range(8, 16):
             self.assertEqual(st.queue[i][0], "الفرسان")
             self.assertEqual(st.queue[i][1]["field"], "إسلاميات")
 
-        # التحقق من لعب الـ 12 سؤالاً كاملة دون سقوط أي سؤال
         r2_played = []
         while st.phase == "round_2":
             r2_played.append((st.active_team, st.current_question["field"], st.current_question["id"]))
             action_dispatcher.dispatch_web_action(st, "correct", {"team": st.active_team}, s_dict)
 
         self.assertEqual(st.phase, "round_3")
-        self.assertEqual(len(r2_played), 12)
-        self.assertEqual(sum(1 for t, f, _ in r2_played if t == "سيلفر بوليت" and f == "قدرات ذهنية"), 6)
-        self.assertEqual(sum(1 for t, f, _ in r2_played if t == "الفرسان" and f == "إسلاميات"), 6)
+        self.assertEqual(len(r2_played), 16)
+        self.assertEqual(sum(1 for t, f, _ in r2_played if t == "سيلفر بوليت" and f == "قدرات ذهنية"), 8)
+        self.assertEqual(sum(1 for t, f, _ in r2_played if t == "الفرسان" and f == "إسلاميات"), 8)
 
-    def test_replace_question_during_rebound_in_round1_round2_opp_and_round3(self):
-        """الاستبدال أثناء التحويل في الفقرات الثلاث يعيد الدور لمالك الخانة الأصلي ولا يسرق دوره."""
+    def test_replace_question_in_round1_round2_opp_and_round3(self):
+        """الاستبدال في الفقرات الثلاث يحافظ على مالك الخانة ومجاله."""
         st = match_state.MatchState("سيلفر بوليت", "الفرسان", q_data=_full_match_q_data())
         s_dict = st.to_dict()
         action_dispatcher.dispatch_web_action(st, "set_starter", {"team": "سيلفر بوليت"}, s_dict)
 
-        # الفقرة 1: تحويل ثم استبدال
         r1_orig_field = st.current_question["field"]
         r1_orig_id = st.current_question["id"]
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "الفرسان")
         action_dispatcher.dispatch_web_action(st, "replace_question", {}, s_dict)
-        self.assertFalse(st.is_rebound)
         self.assertEqual(st.active_team, "سيلفر بوليت")
-        self.assertEqual(st.queue[0][0], "سيلفر بوليت")
         self.assertEqual(st.current_question["field"], r1_orig_field)
         self.assertNotEqual(st.current_question["id"], r1_orig_id)
 
-        # الفقرة 2 (دور الفريق الثاني الفرسان عند q_idx = 6): تحويل ثم استبدال
         st.phase = "round_2_selection"
         action_dispatcher.dispatch_web_action(
             st, "choose_fields",
             {"field_starter": "قدرات ذهنية", "field_opp": "إسلاميات"},
             s_dict,
         )
-        for _ in range(6):
+        for _ in range(8):
             action_dispatcher.dispatch_web_action(st, "correct", {}, s_dict)
-        self.assertEqual(st.q_idx, 6)
+        self.assertEqual(st.q_idx, 8)
         self.assertEqual(st.active_team, "الفرسان")
         self.assertEqual(st.current_question["field"], "إسلاميات")
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "سيلفر بوليت")
         action_dispatcher.dispatch_web_action(st, "replace_question", {}, s_dict)
-        self.assertFalse(st.is_rebound)
         self.assertEqual(st.active_team, "الفرسان")
         self.assertEqual(st.current_question["field"], "إسلاميات")
-        self.assertEqual(st.queue[6][0], "الفرسان")
 
-        # الفقرة 3: تحويل ثم استبدال
-        for _ in range(6):
+        for _ in range(8):
             action_dispatcher.dispatch_web_action(st, "correct", {}, s_dict)
         self.assertEqual(st.phase, "round_3")
         r3_orig_id = st.current_question["id"]
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.active_team, "الفرسان")
         action_dispatcher.dispatch_web_action(st, "replace_question", {}, s_dict)
-        self.assertFalse(st.is_rebound)
         self.assertEqual(st.active_team, "سيلفر بوليت")
-        self.assertEqual(st.queue[0][0], "سيلفر بوليت")
         self.assertNotEqual(st.current_question["id"], r3_orig_id)
 
     def test_starter_speed_and_tiebreaker_team_selection_for_ctrl5_modal(self):
@@ -367,7 +307,7 @@ class TestV41Fixes(unittest.TestCase):
 
         restored = state_restorer.restore_match_state(s_dict, q_data)
         self.assertEqual(restored.phase, "round_2")
-        self.assertEqual(len(restored.queue), 12)
+        self.assertEqual(len(restored.queue), 16)
         self.assertEqual(restored.queue[0][0], "سيلفر بوليت")
         self.assertEqual(restored.queue[0][1]["id"], replaced_id)
         self.assertEqual(restored.current_question["id"], replaced_id)

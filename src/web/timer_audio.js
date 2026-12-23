@@ -40,12 +40,12 @@ function playTone(freq, type, duration, delay = 0) {
   osc.stop(audioCtx.currentTime + delay + duration);
 }
 
-// تدرج حدة التايمر كل 15 ثانية (هادئ 520Hz، ثم متوسط 780Hz، ثم حاد 1100Hz)
+// تدرج حدة التايمر (هادئ 520Hz، ثم متوسط 780Hz عند <=10ث، ثم حاد 1100Hz عند <=5ث)
 function playTick(sec) {
   let freq = 520;
-  if (sec <= 15) {
+  if (sec <= 5) {
     freq = 1100;
-  } else if (sec <= 30) {
+  } else if (sec <= 10) {
     freq = 780;
   }
   playTone(freq, 'sine', 0.08);
@@ -101,7 +101,7 @@ function playWrong() {
   }
 }
 
-let timerInterval = null, remainingSeconds = 45, isPaused = false;
+let timerInterval = null, remainingSeconds = 20, isPaused = false;
 let onTickCallback = null, onTimeoutCallback = null;
 
 function startTimer(duration, onTick, onTimeout) {
@@ -116,7 +116,7 @@ function startTimer(duration, onTick, onTimeout) {
     if (isPaused) return;
     remainingSeconds--;
     playTick(remainingSeconds);
-    if (remainingSeconds === 15) playWarning();
+    if (remainingSeconds === 5) playWarning();
     if (onTickCallback) onTickCallback(remainingSeconds);
 
     if (remainingSeconds <= 0) {

@@ -8,10 +8,10 @@ from question_replacer import find_and_swap_question
 from state_restorer import restore_match_state
 
 class TestV2Rules(unittest.TestCase):
-    def test_lifelines_count_is_four(self):
+    def test_lifelines_count_is_five(self):
         st = MatchState(team_a="النور", team_b="الأمل")
-        self.assertEqual(st.lifelines["النور"], 4)
-        self.assertEqual(st.lifelines["الأمل"], 4)
+        self.assertEqual(st.lifelines["النور"], 5)
+        self.assertEqual(st.lifelines["الأمل"], 5)
 
     def test_r1_queue_exact_three_questions_per_field(self):
         # 8 مجالات في كل منها 3 أسئلة بالضبط (24 سؤالاً)

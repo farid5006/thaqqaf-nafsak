@@ -31,7 +31,7 @@ def dispatch_web_action(state, action: str, body: Dict[str, Any], state_dict: Di
         if state.phase == "round_2_selection":
             f_st, f_opp = body.get("field_starter", ""), body.get("field_opp", "")
             counts = state.to_dict().get("r2_field_counts", {})
-            if f_st == f_opp and counts.get(f_st, 0) < 12: return
+            if f_st == f_opp and counts.get(f_st, 0) < 16: return
             state.push_undo()
             state.start_round_2_with_fields(f_st, f_opp)
     elif action == "penalty":
@@ -56,8 +56,6 @@ def dispatch_web_action(state, action: str, body: Dict[str, Any], state_dict: Di
         state.push_undo()
         if state.phase == "starter_speed":
             state.next_starter_question()
-        elif state.phase in ("round_1", "round_2", "round_3") and not state.is_rebound:
-            state.pass_question_to_opponent()
         else:
             state.advance_turn(state.active_team, is_correct=False)
     elif action == "lifeline":

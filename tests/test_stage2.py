@@ -15,13 +15,13 @@ class TestStage2(unittest.TestCase):
         state = MatchState(team_a="النور", team_b="الأمل")
         state.set_starting_team("النور")
         self.assertEqual(state.scores["النور"], 0)
-        self.assertEqual(state.lifelines["النور"], 4)
-        self.assertEqual(state.get_timer_duration(), 45)
+        self.assertEqual(state.lifelines["النور"], 5)
+        self.assertEqual(state.get_timer_duration(), 20)
 
         # خصم مساعدة
         success = state.consume_lifeline("النور")
         self.assertTrue(success)
-        self.assertEqual(state.lifelines["النور"], 3)
+        self.assertEqual(state.lifelines["النور"], 4)
 
         # تحويل السؤال
         state.pass_question_to_opponent()

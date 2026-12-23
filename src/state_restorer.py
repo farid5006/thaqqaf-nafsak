@@ -29,7 +29,8 @@ def restore_match_state(act_m: Dict[str, Any], q_data: Dict[str, Any], used_ids=
     elif st.phase == "round_3":
         st.queue = build_r3_queue(st.q_data, st.starting_team, opp, st.used_ids, st.rep_pct)
 
-    st.load_current_from_queue()
+    if st.phase not in ("tie_breaker", "finished", "rules_intro"):
+        st.load_current_from_queue()
     st.active_team = act_m.get("active_team", st.active_team)
     st.is_rebound = act_m.get("is_rebound", False)
     st.options_revealed = act_m.get("options_revealed", False)

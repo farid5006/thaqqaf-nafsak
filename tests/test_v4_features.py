@@ -69,18 +69,13 @@ class TestV4Features(unittest.TestCase):
         self.assertFalse(st.is_rebound)
         self.assertFalse(s_dict["can_undo"])
 
-    def test_previous_question_recorded_after_double_wrong_for_ctrl9(self):
+    def test_previous_question_recorded_after_wrong_for_ctrl9(self):
         st = match_state.MatchState("الأحباء", "النور", q_data=_sample_q_data())
         st.set_starting_team("الأحباء")
         s_dict = st.to_dict()
         q1 = dict(st.current_question)
 
-        # First wrong -> rebound (same question still active, previous_question still None or starter)
-        action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
-        self.assertTrue(st.is_rebound)
-        self.assertEqual(st.current_question["id"], q1["id"])
-
-        # Second wrong -> advances to next question and saves q1 as previous_question
+        # v8.0: Single wrong advances directly without rebound and saves q1 as previous_question
         action_dispatcher.dispatch_web_action(st, "wrong", {}, s_dict)
         self.assertFalse(st.is_rebound)
         self.assertNotEqual(st.current_question["id"], q1["id"])
